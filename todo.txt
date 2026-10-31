@@ -15,3 +15,13 @@ OPTIONAL: Offline-Personenwörterbuch aus Wiktionary
   erst bei Bedarf nachladen; passt als weitere Quelle in prefetchLookups.
 - Lizenz: Wiktionary = CC BY-SA 4.0, kompatibel mit GPLv3; Quellenangabe in README
   und Datendatei.
+
+OPTIONAL: Genus-Kürzel ohne Klammern ("Developer m/f/x")
+- Erst umsetzen, wenn es häufiger vorkommt. Bisher: jobs.at (BOC Products & Services AG,
+  z. B. "(Junior) Frontend Developer with UI/UX Focus m/f/x", jobs.at/i/7909773).
+- Heute verlangen reGenderInfo und der Vorfilter (reCandidateCI) "(" oder "[".
+- Idee: zweite, strengere Variante – Leerraum (optional mit "-"/"–") davor, mindestens
+  drei Glieder aus m/w/d/f/x/div/divers mit "/" oder "|", danach Wortende (kein
+  Buchstabe, keine Ziffer, kein "/"). Zweigliedrige Formen ("m/w") bleiben zu mehrdeutig.
+- Mitziehen: Vorfilter, Übersicht oben in nogender.js, Test "Genus-Kürzel-Varianten"
+  inkl. Gegenbeispielen ("UI/UX", "m/s", "km/h", URL-Pfade).
