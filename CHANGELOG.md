@@ -1,4 +1,22 @@
 # Changelog
+## 3.4.0 (2026-11-14)
+
+Das Symbol in der Symbolleiste zeigt jetzt, ob NoGender auf der aktuellen Seite arbeitet. Neue Funktion, deshalb ein Minor-Sprung.
+
+Herzlichen Dank für die Meldung zum ORF-Artikel!
+
+### Neue Funktionen
+- **Ausgegrautes Symbol**, wenn NoGender ausgeschaltet oder die Seite ausgeschlossen ist.
+- **Status im Popup**: Auf ausgeschlossenen Seiten steht „Seite ausgeschlossen" (gelb) statt „Aktiv".
+
+### Fehlerbehebungen
+- **Dativ nach Mengenangaben**: „mit Zehntausenden Teilnehmenden" → „mit Zehntausenden Teilnehmern" (statt „Teilnehmer"), ebenso nach „Dutzenden", „Hunderten", „Tausenden" und „Hunderttausenden".
+
+### Wartung
+- **Tests**: 1 neuer Testfall (111 insgesamt).
+
+---
+
 ## 3.3.0 (2026-10-30)
 
 Doppelnennungen mit Zahlen und Prozentangaben werden jetzt gekürzt. Geändertes Verhalten auf allen Seiten, deshalb ein Minor-Sprung.

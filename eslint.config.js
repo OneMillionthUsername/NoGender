@@ -8,7 +8,7 @@ module.exports = [
 
   // Content-Script & Popup laufen im Browser bzw. WebExtension-Kontext.
   {
-    files: ["nogender.js", "popup.js"],
+    files: ["nogender.js", "popup.js", "background.js"],
     languageOptions: {
       ecmaVersion: 2023,
       sourceType: "script",

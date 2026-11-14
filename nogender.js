@@ -163,7 +163,20 @@
   // (Werbe-)iframe – Ersetzungen ("✓ …") werden weiterhin in allen Frames protokolliert.
   const IS_TOP_FRAME = typeof window !== "undefined" && window === window.top;
 
+  // Meldet dem Hintergrundskript, ob dieser Tab gerade bearbeitet wird – es graut das
+  // Toolbar-Icon aus, wenn nicht (ausgeschaltet oder Seite ausgeschlossen).
+  function reportStatus() {
+    if (!IS_TOP_FRAME) return;
+    try {
+      browser.runtime.sendMessage({ type: "nogender_status", active })?.catch(() => {});
+    } catch {}
+  }
+
   if (HAS_BROWSER) {
+    // Aus dem Seiten-Cache (Zurück/Vorwärts) zurückgeholt: Das Skript läuft nicht neu,
+    // das Tab-Icon wurde aber zurückgesetzt.
+    window.addEventListener("pageshow", e => { if (e.persisted) reportStatus(); });
+
     browser.storage.local.get("nogender_debug").then(r => {
       debugEnabled = !!r.nogender_debug;
     }).catch(() => {});
@@ -188,6 +201,7 @@
       // Einschalten braucht keinen Reload – die Seite wird direkt verarbeitet.
       if (willBeActive && !active) {
         start();
+        reportStatus();
         return;
       }
       // Ausschalten: sofort nichts mehr verändern. Nur SICHTBARE Seiten neu laden, damit
@@ -195,6 +209,7 @@
       // (sie könnten ungespeicherte Eingaben enthalten); dort gilt das beim nächsten Laden.
       if (!willBeActive && active) {
         stop();
+        reportStatus();
         if (!document.hidden) location.reload();
         return;
       }
@@ -214,13 +229,16 @@
 
       if (!cfg.enabled || isBlockedDomain(cfg)) {
         if (IS_TOP_FRAME) debug("Deaktiviert oder geblockt:", location.hostname);
+        reportStatus();
         return;
       }
 
       start();
+      reportStatus();
     }).catch(() => {
       // Fallback: starten ohne Config
       start();
+      reportStatus();
     });
   }
 

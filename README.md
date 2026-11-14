@@ -135,6 +135,11 @@ npm start          # startet Firefox mit geladener Erweiterung (Live-Reload)
   entweder die aktuelle Seite per Klick oder eine Domain manuell hinzufügen.
 - **Debug-Modus**: protokolliert jede Ersetzung in der Browser-Konsole (F12).
 
+Ob NoGender auf der aktuellen Seite arbeitet, zeigt schon das Symbol: Es ist **ausgegraut**,
+wenn die Erweiterung ausgeschaltet oder die Seite ausgeschlossen ist. Im Popup steht dazu
+der Status „Aktiv“ (grün), „Seite ausgeschlossen“ (gelb) oder „Deaktiviert“ (rot).
+Auf internen Browser-Seiten (`about:` …) und in Firefox für Android bleibt das Symbol unverändert.
+
 ## Funktionsweise (Kurzüberblick)
 
 1. Ein Vorfilter (`hasGenderCandidate`) prüft mit billigen, notwendigen Bedingungen
@@ -189,6 +194,7 @@ dort) und in `package.json`; ein Test prüft, dass beide übereinstimmen.
 ```
 manifest.json      WebExtension-Manifest (MV2, Firefox)
 nogender.js        Content-Script – die gesamte Ersetzungslogik
+background.js      Hintergrundskript – graut das Toolbar-Icon aus, wenn inaktiv
 popup.html/.js     Bedienoberfläche (Ein/Aus, Ausschlussliste, Debug)
 test/              Testsuite (Node-Test-Runner)
 icons/             Symbole

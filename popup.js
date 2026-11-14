@@ -58,14 +58,25 @@ function saveConfig(patch, feedbackMsg) {
 }
 
 // ── Render ────────────────────────────────────────────────────
+// Ist die Seite des aktiven Tabs ausgeschlossen? Wie im Content-Script gilt ein
+// Eintrag auch für Subdomains.
+function isTabBlocked() {
+  return !!tabHost && cfg.blockedDomains.some(d => tabHost === d || tabHost.endsWith("." + d));
+}
+
+// Status-Badge: grün = aktiv, gelb = eingeschaltet, aber diese Seite ausgeschlossen,
+// rot = ausgeschaltet.
+function updateStatus() {
+  const state = !cfg.enabled ? "off" : isTabBlocked() ? "blocked" : "on";
+  document.getElementById("statusBadge").className = "status-badge " + state;
+  document.getElementById("statusText").textContent =
+    { on: "Aktiv", blocked: "Seite ausgeschlossen", off: "Deaktiviert" }[state];
+}
+
 function render() {
   // Ein/Aus-Toggle
-  const toggle = document.getElementById("enabledToggle");
-  const badge  = document.getElementById("statusBadge");
-  const text   = document.getElementById("statusText");
-  toggle.checked   = cfg.enabled;
-  badge.className  = "status-badge " + (cfg.enabled ? "on" : "off");
-  text.textContent = cfg.enabled ? "Aktiv" : "Deaktiviert";
+  document.getElementById("enabledToggle").checked = cfg.enabled;
+  updateStatus();
 
   // Partizip-, Doppelnennungs- und Wiktionary-Toggle (Default an, falls nicht gesetzt)
   document.getElementById("participlesToggle").checked = cfg.participles !== false;
@@ -245,6 +256,7 @@ browser.tabs.query({ active: true, currentWindow: true }).then(tabs => {
   const url = tabs[0]?.url;
   if (!url || !/^https?:/.test(url)) return;
   tabHost = new URL(url).hostname.replace(/^www\./, "");
+  updateStatus();
   updateCurrentHint();
 }).catch(() => {});
 
