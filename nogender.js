@@ -784,6 +784,8 @@
     "den","denen","allen","vielen","beiden","diesen","jenen","manchen",
     "sämtlichen","saemtlichen","keinen","meinen","deinen","seinen","ihren",
     "unseren","euren","solchen","wenigen","mehreren","etlichen","einigen","anderen",
+    // Mengennomen in der eindeutigen Dativ-Plural-Form ("mit Zehntausenden Teilnehmenden")
+    "dutzenden","hunderten","tausenden","zehntausenden","hunderttausenden",
   ]);
 
   // Konservative Kasus-Heuristik: Steht direkt vor der gegenderten Plural-Form

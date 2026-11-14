@@ -338,6 +338,13 @@ test("Partizip Dativ Plural", () => {
   expect("mit Teilnehmenden", "mit Teilnehmern");
 });
 
+test("Dativ Plural nach Mengennomen (Zehntausenden, Hunderten …)", () => {
+  expect("Proteste mit Zehntausenden Teilnehmenden", "Proteste mit Zehntausenden Teilnehmern");
+  expect("vor Hunderten Zuschauenden", "vor Hunderten Zuschauern");
+  expect("mit Tausenden Teilnehmer:innen", "mit Tausenden Teilnehmern");
+  expect("Zehntausende Teilnehmende kamen", "Zehntausende Teilnehmer kamen"); // Nominativ bleibt
+});
+
 test("Partizip Singular nur mit eindeutigem Artikel (Nominativ)", () => {
   expect("der Studierende", "der Student");
   expect("die Studierende", "die Studentin");
