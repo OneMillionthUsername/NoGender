@@ -1,4 +1,14 @@
 # Changelog
+## 3.4.1 (2026-11-22)
+
+Fehlerbehebung, deshalb ein Patch-Sprung.
+
+### Fehlerbehebungen
+- **Eingebettete Inhalte ohne eigene Adresse** werden wieder entgendert, z. B. der Stellentext auf karriere.at.
+- **Ausgeschlossene Seiten** bleiben auch in solchen eingebetteten Inhalten unverändert.
+
+---
+
 ## 3.4.0 (2026-11-14)
 
 Das Symbol in der Symbolleiste zeigt jetzt, ob NoGender auf der aktuellen Seite arbeitet. Neue Funktion, deshalb ein Minor-Sprung.

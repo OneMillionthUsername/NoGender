@@ -140,8 +140,22 @@
   // Klammerformen ("Lehrer (innen)") und kompakte Formen gelten überall.
   const SPACED_MARKER_DOMAINS = ["example.org"];
 
+  // Frames ohne eigene Adresse (about:srcdoc, about:blank – z. B. der Stellentext auf
+  // karriere.at) haben keinen Hostnamen; für sie gilt die einbettende Seite. Solche
+  // Frames teilen deren Origin, der Zugriff auf parent.location ist also erlaubt.
+  function pageHostname() {
+    let host = location.hostname;
+    try {
+      for (let w = typeof window !== "undefined" ? window : null; !host && w && w !== w.parent; ) {
+        w = w.parent;
+        host = w.location.hostname;
+      }
+    } catch {}
+    return host || "";
+  }
+
   function hostMatches(domains) {
-    const host = location.hostname.replace(/^www\./, "");
+    const host = pageHostname().replace(/^www\./, "");
     return domains.some(d => host === d || host.endsWith("." + d));
   }
 
