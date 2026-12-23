@@ -1,0 +1,8 @@
+{
+  "extensionName": {
+    "message": "NoGender"
+  },
+  "extensionDescription": {
+    "message": "Entfernt Gendersprache von Webseiten. Läuft vollständig lokal, mit optionalem Wiktionary-Lookup."
+  }
+}

@@ -44,3 +44,12 @@ test("Chromium-Paket enthält keine Firefox-Einträge", () => {
   assert.equal(chromium.version, manifest.version);
   assert.deepEqual(chromium.content_scripts, manifest.content_scripts);
 });
+
+test("Store-Sprache ist Deutsch", () => {
+  assert.equal(manifest.default_locale, "de");
+  const messages = JSON.parse(fs.readFileSync(path.join(root, "_locales/de/messages.json"), "utf8"));
+  for (const field of ["name", "description"]) {
+    const key = /^__MSG_(\w+)__$/.exec(manifest[field])?.[1];
+    assert.ok(messages[key]?.message, `${field}: Text fehlt in _locales/de`);
+  }
+});

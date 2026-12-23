@@ -1,8 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "NoGender",
+  "name": "__MSG_extensionName__",
+  "default_locale": "de",
   "version": "3.5.0",
-  "description": "Entfernt Gendersprache von Webseiten. Läuft vollständig lokal, mit optionalem Wiktionary-Lookup.",
+  "description": "__MSG_extensionDescription__",
   "minimum_chrome_version": "121",
   "icons": {
     "48": "icons/iconng_48.png",

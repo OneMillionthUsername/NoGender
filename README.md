@@ -226,6 +226,7 @@ popup.html/.js     Bedienoberfläche (Ein/Aus, Ausschlussliste, Debug)
 test/              Testsuite (Node-Test-Runner)
 tools/             Hilfsskripte für die Veröffentlichung
 icons/             Symbole
+_locales/de/       Name und Kurzbeschreibung für Browser und Stores
 CHANGELOG.md       Versionshistorie
 ```
 
