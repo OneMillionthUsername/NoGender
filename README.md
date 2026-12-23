@@ -1,7 +1,7 @@
 # NoGender
 
-Eine Firefox-Erweiterung, die **künstlich gegenderte Formen** auf Webseiten durch
-natürliches Deutsch ersetzt – z. B. `Ärzt:innen` → `Ärzte`, `Lehrer*innen` → `Lehrer`,
+Eine Browser-Erweiterung für **Firefox, Chrome, Edge und Brave**, die künstlich gegenderte
+Formen auf Webseiten durch natürliches Deutsch ersetzt – z. B. `Ärzt:innen` → `Ärzte`, `Lehrer*innen` → `Lehrer`,
 `jede:r` → `jeder` – und **Doppelnennungen** kürzt: `Bürgerinnen und Bürger` → `Bürger`.
 Natürliche Formen (`Ärztin`, `Lehrerinnen`, `meine Freundinnen`) bleiben unangetastet;
 nur wo dieselbe Gruppe zusätzlich im Maskulinum genannt wird, entfällt die Dopplung.
@@ -105,13 +105,23 @@ verfälschte Aussage. Diese **Ausschlussgruppe** wird nie gekürzt:
 
 ## Installation
 
-### Aus dem Quelltext (temporär, zum Testen)
+Für Chrome, Edge und Brave wird Chromium 121 oder neuer benötigt; für Firefox gilt
+die Mindestversion 142. Alle vier Browser verwenden denselben Manifest-V3-Quelltext.
+
+### Firefox (temporär, zum Testen)
 
 1. Repository klonen oder als ZIP herunterladen.
 2. In Firefox `about:debugging#/runtime/this-firefox` öffnen.
 3. **„Temporäres Add-on laden…"** klicken und die `manifest.json` auswählen.
 
 Die Erweiterung bleibt bis zum nächsten Firefox-Neustart aktiv.
+
+### Chrome, Edge und Brave (lokal laden)
+
+1. Repository klonen oder als ZIP herunterladen.
+2. Die Erweiterungsverwaltung öffnen (`chrome://extensions`, `edge://extensions`
+   oder `brave://extensions`) und den **Entwicklermodus** aktivieren.
+3. **„Entpackte Erweiterung laden“** wählen und den Repository-Ordner auswählen.
 
 ### Mit `web-ext` (für die Entwicklung)
 
@@ -192,7 +202,9 @@ dort) und in `package.json`; ein Test prüft, dass beide übereinstimmen.
 ### Projektstruktur
 
 ```
-manifest.json      WebExtension-Manifest (MV2, Firefox)
+manifest.json      WebExtension-Manifest (MV3, Firefox und Chromium)
+browser-compat.js  Browser-API-Namespace für Chromium
+service-worker.js  Chromium-Hintergrundskript-Einstiegspunkt
 nogender.js        Content-Script – die gesamte Ersetzungslogik
 background.js      Hintergrundskript – graut das Toolbar-Icon aus, wenn inaktiv
 popup.html/.js     Bedienoberfläche (Ein/Aus, Ausschlussliste, Debug)
@@ -213,7 +225,8 @@ CHANGELOG.md       Versionshistorie
 - Ergebnisse werden 30 Tage im Speicher der Erweiterung (`browser.storage.local`)
   zwischengespeichert. Webseiten können diesen Cache nicht lesen.
 - Berechtigungen: `storage` für Einstellungen und Cache, `activeTab` für die Domain des
-  aktuellen Tabs im Popup („aktuelle Seite ausschließen“) – nur solange das Popup offen ist.
+  aktuellen Tabs im Popup („aktuelle Seite ausschließen“) – nur solange das Popup offen ist –
+  sowie Zugriff auf `de.wiktionary.org` für den optionalen Wörter-Lookup.
 
 ## Mitwirken
 

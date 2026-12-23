@@ -8,13 +8,15 @@ module.exports = [
 
   // Content-Script & Popup laufen im Browser bzw. WebExtension-Kontext.
   {
-    files: ["nogender.js", "popup.js", "background.js"],
+    files: ["nogender.js", "popup.js", "background.js", "browser-compat.js", "service-worker.js"],
     languageOptions: {
       ecmaVersion: 2023,
       sourceType: "script",
       globals: {
         ...globals.browser,
         ...globals.webextensions,
+        globalThis: "readonly",
+        importScripts: "readonly",
         // Export-Guard am Dateiende (nur unter Node aktiv):
         module: "readonly",
       },

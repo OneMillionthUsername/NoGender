@@ -1,0 +1,35 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const root = path.join(__dirname, "..");
+const manifest = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
+
+test("Manifest unterstützt Firefox und Chromium-basierte Browser", () => {
+  assert.equal(manifest.manifest_version, 3);
+  assert.equal(manifest.minimum_chrome_version, "121");
+  assert.equal(manifest.browser_specific_settings.gecko.strict_min_version, "142.0");
+  assert.deepEqual(manifest.host_permissions, ["https://de.wiktionary.org/*"]);
+  assert.deepEqual(manifest.action.default_popup, "popup.html");
+  assert.ok(manifest.background.scripts.includes("background.js"));
+  assert.equal(manifest.background.service_worker, "service-worker.js");
+  assert.ok(manifest.background.scripts.includes("browser-compat.js"));
+  assert.ok(manifest.content_scripts[0].js.includes("browser-compat.js"));
+  assert.equal(manifest.browser_action, undefined);
+  const popup = fs.readFileSync(path.join(root, "popup.html"), "utf8");
+  assert.ok(popup.indexOf('src="browser-compat.js"') < popup.indexOf('src="popup.js"'));
+});
+
+test("Browser-API-Kompatibilität ergänzt nur die fehlende browser-Namespace", () => {
+  const source = fs.readFileSync(path.join(root, "browser-compat.js"), "utf8");
+  const chromeContext = { chrome: { runtime: {} } };
+  vm.runInNewContext(source, chromeContext);
+  assert.equal(chromeContext.browser, chromeContext.chrome);
+
+  const firefoxBrowser = {};
+  const firefoxContext = { browser: firefoxBrowser, chrome: {} };
+  vm.runInNewContext(source, firefoxContext);
+  assert.equal(firefoxContext.browser, firefoxBrowser);
+});
