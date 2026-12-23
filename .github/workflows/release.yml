@@ -1,6 +1,7 @@
-# Reicht eine neue Version bei addons.mozilla.org (AMO) und Microsoft Edge Add-ons ein,
-# sobald ein Tag wie v3.5.0 gepusht wird. Von Hand auf einem Branch gestartet: Probelauf
-# ohne Einreichung. Scheitert ein Store, lässt sich nur dessen Job neu starten.
+# Reicht eine neue Version bei addons.mozilla.org (AMO), Microsoft Edge Add-ons und im
+# Chrome Web Store ein, sobald ein Tag wie v3.5.0 gepusht wird. Von Hand auf einem Branch
+# gestartet: Probelauf ohne Einreichung, nur der Zugang zum Chrome Web Store wird geprüft.
+# Scheitert ein Store, lässt sich nur dessen Job neu starten.
 #
 # Benötigte Secrets (Settings → Secrets and variables → Actions), erhältlich unter
 # https://addons.mozilla.org/developers/addon/api/key/
@@ -10,6 +11,10 @@
 #   EDGE_CLIENT_ID   Client ID
 #   EDGE_API_KEY     API-Schlüssel (läuft regelmäßig ab)
 #   EDGE_PRODUCT_ID  Product ID der Erweiterung
+# und für den Chrome Web Store (https://developer.chrome.com/docs/webstore/service-accounts):
+#   CHROME_PUBLISHER_ID         Publisher-ID aus dem Developer Dashboard
+#   CHROME_ITEM_ID              ID der Erweiterung
+#   CHROME_SERVICE_ACCOUNT_KEY  Inhalt der JSON-Schlüsseldatei des Dienstkontos
 name: Release
 
 on:
@@ -129,3 +134,34 @@ jobs:
           EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
           EDGE_PRODUCT_ID: ${{ secrets.EDGE_PRODUCT_ID }}
         run: node tools/publish-edge.js pakete/nogender-chromium-*.zip
+
+  chrome:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: nogender
+          path: pakete
+
+      # Wartet nicht auf die Freigabe durch Google.
+      - name: Im Chrome Web Store einreichen (Probelauf - nur Zugang prüfen)
+        env:
+          CHROME_PUBLISHER_ID: ${{ secrets.CHROME_PUBLISHER_ID }}
+          CHROME_ITEM_ID: ${{ secrets.CHROME_ITEM_ID }}
+          CHROME_SERVICE_ACCOUNT_KEY: ${{ secrets.CHROME_SERVICE_ACCOUNT_KEY }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            node tools/publish-chrome.js pakete/nogender-chromium-*.zip
+          else
+            node tools/publish-chrome.js --check
+          fi

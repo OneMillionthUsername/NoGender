@@ -204,8 +204,8 @@ dort) und in `package.json`; ein Test prüft, dass beide übereinstimmen.
 
 Ein Tag `v<Version>` startet den Workflow [`release.yml`](.github/workflows/release.yml): Er
 prüft, baut und reicht die Version bei addons.mozilla.org (mit dem passenden
-CHANGELOG-Abschnitt als Versionshinweis) und bei Microsoft Edge Add-ons ein. Die Freigabe
-erfolgt weiterhin durch Mozilla und Microsoft.
+CHANGELOG-Abschnitt als Versionshinweis), bei Microsoft Edge Add-ons und im Chrome Web Store
+ein. Die Freigabe erfolgt weiterhin durch die Stores.
 
 1. Version in `manifest.json` und `package.json` erhöhen, Abschnitt in `CHANGELOG.md` ergänzen.
 2. Nach dem Merge taggen: `git tag v3.5.1 && git push origin v3.5.1`
@@ -213,8 +213,11 @@ erfolgt weiterhin durch Mozilla und Microsoft.
 Voraussetzung sind die Repository-Secrets `AMO_JWT_ISSUER` und `AMO_JWT_SECRET`
 ([API-Zugangsdaten](https://addons.mozilla.org/developers/addon/api/key/)) sowie
 `EDGE_CLIENT_ID`, `EDGE_API_KEY` und `EDGE_PRODUCT_ID` (Partner Center, Seite „Publish API“
-und Übersicht der Erweiterung; der Schlüssel läuft regelmäßig ab). Von Hand auf einem
-Branch gestartet, macht der Workflow einen Probelauf ohne Einreichung. Die Pakete für Firefox
+und Übersicht der Erweiterung; der Schlüssel läuft regelmäßig ab) und `CHROME_PUBLISHER_ID`,
+`CHROME_ITEM_ID` und `CHROME_SERVICE_ACCOUNT_KEY`
+([Dienstkonto](https://developer.chrome.com/docs/webstore/service-accounts)). Von Hand auf einem
+Branch gestartet, macht der Workflow einen Probelauf ohne Einreichung und prüft dabei den
+Zugang zum Chrome Web Store. Die Pakete für Firefox
 und Chromium (Chrome, Edge) hängen als Artefakt am Workflow-Lauf.
 
 ### Projektstruktur
