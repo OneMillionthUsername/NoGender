@@ -46,13 +46,14 @@ jobs:
       - run: npm run lint
       - run: npm run lint:ext
       - run: npm run build
+      - run: npm run build:chromium
 
       - name: Metadaten für AMO erzeugen
         run: |
           node tools/amo-metadata.js > "$RUNNER_TEMP/amo-metadata.json"
           cat "$RUNNER_TEMP/amo-metadata.json"
 
-      # Dasselbe Paket eignet sich für Chrome Web Store und Edge Add-ons.
+      # nogender-chromium-*.zip ist das Paket für Chrome Web Store und Edge Add-ons.
       - uses: actions/upload-artifact@v7
         with:
           name: nogender

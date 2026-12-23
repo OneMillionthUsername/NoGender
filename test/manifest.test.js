@@ -4,6 +4,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
+const { chromiumManifest } = require("../tools/build-chromium.js");
+
 const root = path.join(__dirname, "..");
 const manifest = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
 
@@ -33,4 +35,12 @@ test("Browser-API-Kompatibilität ergänzt nur die fehlende browser-Namespace", 
   const firefoxContext = { browser: firefoxBrowser, chrome: {} };
   vm.runInNewContext(source, firefoxContext);
   assert.equal(firefoxContext.browser, firefoxBrowser);
+});
+
+test("Chromium-Paket enthält keine Firefox-Einträge", () => {
+  const chromium = chromiumManifest(manifest);
+  assert.deepEqual(chromium.background, { service_worker: "service-worker.js" });
+  assert.equal(chromium.browser_specific_settings, undefined);
+  assert.equal(chromium.version, manifest.version);
+  assert.deepEqual(chromium.content_scripts, manifest.content_scripts);
 });

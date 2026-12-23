@@ -188,7 +188,8 @@ npm install        # Dev-Abhängigkeiten (ESLint, web-ext)
 npm test           # Testsuite (Node-Test-Runner, ohne Netz/Browser)
 npm run lint       # ESLint
 npm run lint:ext   # web-ext lint (Manifest-/Store-Prüfung)
-npm run build      # signierfertiges ZIP unter web-ext-artifacts/
+npm run build      # signierfertiges ZIP für Firefox unter web-ext-artifacts/
+npm run build:chromium   # ZIP für Chrome Web Store und Edge Add-ons
 ```
 
 Die Testsuite (`test/normalize.test.js`) lädt `nogender.js` direkt und prüft die reine
@@ -210,8 +211,8 @@ CHANGELOG-Abschnitt als Versionshinweis. Die Freigabe erfolgt weiterhin durch Mo
 
 Voraussetzung sind die Repository-Secrets `AMO_JWT_ISSUER` und `AMO_JWT_SECRET`
 ([API-Zugangsdaten](https://addons.mozilla.org/developers/addon/api/key/)). Von Hand auf einem
-Branch gestartet, macht der Workflow einen Probelauf ohne Einreichung. Das Store-Paket hängt
-als Artefakt am Workflow-Lauf.
+Branch gestartet, macht der Workflow einen Probelauf ohne Einreichung. Die Pakete für Firefox
+und Chromium (Chrome, Edge) hängen als Artefakt am Workflow-Lauf.
 
 ### Projektstruktur
 
