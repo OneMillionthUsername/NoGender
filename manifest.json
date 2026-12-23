@@ -1,8 +1,9 @@
 {
-  "manifest_version": 2,
+  "manifest_version": 3,
   "name": "NoGender",
   "version": "3.4.1",
   "description": "Entfernt Gendersprache von Webseiten. Läuft vollständig lokal, mit optionalem Wiktionary-Lookup.",
+  "minimum_chrome_version": "121",
   "icons": {
     "48": "icons/iconng_48.png",
     "128": "icons/iconng_128.png"
@@ -10,21 +11,24 @@
   "content_scripts": [
     {
       "matches": ["<all_urls>"],
-      "js": ["nogender.js"],
+      "js": ["browser-compat.js", "nogender.js"],
       "run_at": "document_end",
       "all_frames": true,
       "match_about_blank": true
     }
   ],
   "background": {
-    "scripts": ["background.js"],
-    "persistent": false
+    "scripts": ["browser-compat.js", "background.js"],
+    "service_worker": "service-worker.js"
   },
   "permissions": [
     "activeTab",
     "storage"
   ],
-  "browser_action": {
+  "host_permissions": [
+    "https://de.wiktionary.org/*"
+  ],
+  "action": {
     "default_icon": {
       "48": "icons/iconng_48.png",
       "128": "icons/iconng_128.png"

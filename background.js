@@ -14,9 +14,9 @@ const ICON_OFF = { 48: "icons/iconng_48_off.png", 128: "icons/iconng_128_off.png
 function showState(isActive, tabId) {
   const target = tabId === undefined ? {} : { tabId };
   try {
-    browser.browserAction.setIcon?.({ ...target, path: isActive ? ICON_ON : ICON_OFF })
+    browser.action.setIcon?.({ ...target, path: isActive ? ICON_ON : ICON_OFF })
       ?.catch(() => {});                       // Tab inzwischen geschlossen
-    browser.browserAction.setTitle?.({ ...target, title: isActive ? "NoGender" : "NoGender (inaktiv)" })
+    browser.action.setTitle?.({ ...target, title: isActive ? "NoGender" : "NoGender (inaktiv)" })
       ?.catch(() => {});
   } catch {}
 }
@@ -27,7 +27,23 @@ function showGlobalState() {
   }).catch(() => {});
 }
 
-browser.runtime.onMessage.addListener((msg, sender) => {
+browser.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (msg?.type === "nogender_wiktionary_lookup" &&
+      typeof msg.lemma === "string" && msg.lemma.length > 0 && msg.lemma.length <= 100) {
+    const title = msg.lemma.toLowerCase();
+    const url =
+      "https://de.wiktionary.org/w/api.php?action=query&prop=revisions" +
+      "&rvprop=content&rvslots=main&format=json&formatversion=2&origin=*" +
+      "&maxage=86400&smaxage=86400&titles=" +
+      encodeURIComponent(title[0]?.toUpperCase() + title.slice(1));
+    fetch(url, {
+      signal: AbortSignal.timeout(4000),
+      credentials: "omit",
+      referrerPolicy: "no-referrer",
+    }).then(response => response.ok ? response.json() : null)
+      .then(sendResponse, () => sendResponse(null));
+    return true;
+  }
   if (msg?.type !== "nogender_status" || sender.tab?.id === undefined) return;
   showState(!!msg.active, sender.tab.id);
 });

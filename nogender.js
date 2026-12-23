@@ -333,23 +333,15 @@
       // Gedrosselt oder offline: jetzt nicht fragen und NICHT als "unbekannt" merken –
       // ein späterer Textknoten versucht es nach der Pause erneut.
       if (Date.now() < wiktPausedUntil) return null;
-      const url =
-        "https://de.wiktionary.org/w/api.php?action=query&prop=revisions" +
-        "&rvprop=content&rvslots=main&format=json&formatversion=2&origin=*" +
-        "&maxage=86400&smaxage=86400&titles=" +
-        encodeURIComponent(key[0].toUpperCase() + key.slice(1));
       try {
-        // Ohne Cookies und ohne Referer: Wiktionary erfährt nur das Wort, nicht die Seite.
-        const resp = await fetch(url, {
-          signal: AbortSignal.timeout(4000),
-          credentials: "omit",
-          referrerPolicy: "no-referrer",
+        const data = await browser.runtime.sendMessage({
+          type: "nogender_wiktionary_lookup",
+          lemma: key,
         });
-        if (!resp.ok) {
+        if (!data) {
           wiktPausedUntil = Date.now() + WIKT_COOLDOWN_MS;
           return null;
         }
-        const data = await resp.json();
         const page = data?.query?.pages?.[0];
         const forms = !page || page.missing || page.invalid
           ? null
