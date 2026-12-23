@@ -203,14 +203,17 @@ dort) und in `package.json`; ein Test prüft, dass beide übereinstimmen.
 ### Veröffentlichung
 
 Ein Tag `v<Version>` startet den Workflow [`release.yml`](.github/workflows/release.yml): Er
-prüft, baut und reicht die Version bei addons.mozilla.org ein – mit dem passenden
-CHANGELOG-Abschnitt als Versionshinweis. Die Freigabe erfolgt weiterhin durch Mozilla.
+prüft, baut und reicht die Version bei addons.mozilla.org (mit dem passenden
+CHANGELOG-Abschnitt als Versionshinweis) und bei Microsoft Edge Add-ons ein. Die Freigabe
+erfolgt weiterhin durch Mozilla und Microsoft.
 
 1. Version in `manifest.json` und `package.json` erhöhen, Abschnitt in `CHANGELOG.md` ergänzen.
 2. Nach dem Merge taggen: `git tag v3.5.1 && git push origin v3.5.1`
 
 Voraussetzung sind die Repository-Secrets `AMO_JWT_ISSUER` und `AMO_JWT_SECRET`
-([API-Zugangsdaten](https://addons.mozilla.org/developers/addon/api/key/)). Von Hand auf einem
+([API-Zugangsdaten](https://addons.mozilla.org/developers/addon/api/key/)) sowie
+`EDGE_CLIENT_ID`, `EDGE_API_KEY` und `EDGE_PRODUCT_ID` (Partner Center, Seite „Publish API“
+und Übersicht der Erweiterung; der Schlüssel läuft regelmäßig ab). Von Hand auf einem
 Branch gestartet, macht der Workflow einen Probelauf ohne Einreichung. Die Pakete für Firefox
 und Chromium (Chrome, Edge) hängen als Artefakt am Workflow-Lauf.
 
