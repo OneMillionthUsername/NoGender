@@ -41,7 +41,8 @@ browser.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       credentials: "omit",
       referrerPolicy: "no-referrer",
     }).then(response => response.ok ? response.json() : null)
-      .then(sendResponse, () => sendResponse(null));
+      // null = Drosselung/Serverfehler, failed = Netzfehler/Timeout (kürzere Pause)
+      .then(sendResponse, () => sendResponse({ failed: true }));
     return true;
   }
   if (msg?.type !== "nogender_status" || sender.tab?.id === undefined) return;

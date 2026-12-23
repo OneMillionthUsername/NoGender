@@ -19,6 +19,7 @@ test("Manifest unterstützt Firefox und Chromium-basierte Browser", () => {
   assert.ok(manifest.content_scripts[0].js.includes("browser-compat.js"));
   assert.equal(manifest.browser_action, undefined);
   const popup = fs.readFileSync(path.join(root, "popup.html"), "utf8");
+  assert.ok(popup.includes('src="browser-compat.js"'));
   assert.ok(popup.indexOf('src="browser-compat.js"') < popup.indexOf('src="popup.js"'));
 });
 

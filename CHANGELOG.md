@@ -1,4 +1,18 @@
 # Changelog
+## 3.5.0 (2026-12-23)
+
+NoGender läuft jetzt auch in Chrome, Edge und Brave. Neue Funktion, deshalb ein Minor-Sprung.
+
+### Neue Funktionen
+- **Unterstützung für Chrome, Edge und Brave** (ab Chromium 121). Firefox wird weiterhin ab Version 142 unterstützt.
+
+### Wartung
+- **Manifest V3**: Alle Browser verwenden denselben Quelltext.
+- **Wiktionary-Lookup** läuft über das Hintergrundskript; die Berechtigung dafür ist auf `de.wiktionary.org` beschränkt.
+- **Tests**: 2 neue Testfälle (113 insgesamt).
+
+---
+
 ## 3.4.1 (2026-11-22)
 
 Fehlerbehebung, deshalb ein Patch-Sprung.

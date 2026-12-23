@@ -342,6 +342,7 @@
           wiktPausedUntil = Date.now() + WIKT_COOLDOWN_MS;
           return null;
         }
+        if (data.failed) throw new Error("Wiktionary nicht erreichbar");
         const page = data?.query?.pages?.[0];
         const forms = !page || page.missing || page.invalid
           ? null
