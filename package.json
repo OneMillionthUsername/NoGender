@@ -18,7 +18,7 @@
   },
   "webExt": {
     "ignoreFiles": [
-      "test", "web-ext-artifacts", "nogender.js.bak", "package.json", "package-lock.json",
+      "test", "tools", "web-ext-artifacts", "nogender.js.bak", "package.json", "package-lock.json",
       "eslint.config.js", "README.md", "todo.txt"
     ]
   },

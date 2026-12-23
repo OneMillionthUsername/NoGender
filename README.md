@@ -199,6 +199,20 @@ anzufassen.
 Die Versionsnummer steht nur in `manifest.json` (Popup und Content-Script lesen sie von
 dort) und in `package.json`; ein Test prüft, dass beide übereinstimmen.
 
+### Veröffentlichung
+
+Ein Tag `v<Version>` startet den Workflow [`release.yml`](.github/workflows/release.yml): Er
+prüft, baut und reicht die Version bei addons.mozilla.org ein – mit dem passenden
+CHANGELOG-Abschnitt als Versionshinweis. Die Freigabe erfolgt weiterhin durch Mozilla.
+
+1. Version in `manifest.json` und `package.json` erhöhen, Abschnitt in `CHANGELOG.md` ergänzen.
+2. Nach dem Merge taggen: `git tag v3.5.1 && git push origin v3.5.1`
+
+Voraussetzung sind die Repository-Secrets `AMO_JWT_ISSUER` und `AMO_JWT_SECRET`
+([API-Zugangsdaten](https://addons.mozilla.org/developers/addon/api/key/)). Von Hand auf einem
+Branch gestartet, macht der Workflow einen Probelauf ohne Einreichung. Das Store-Paket hängt
+als Artefakt am Workflow-Lauf.
+
 ### Projektstruktur
 
 ```
@@ -209,6 +223,7 @@ nogender.js        Content-Script – die gesamte Ersetzungslogik
 background.js      Hintergrundskript – graut das Toolbar-Icon aus, wenn inaktiv
 popup.html/.js     Bedienoberfläche (Ein/Aus, Ausschlussliste, Debug)
 test/              Testsuite (Node-Test-Runner)
+tools/             Hilfsskripte für die Veröffentlichung
 icons/             Symbole
 CHANGELOG.md       Versionshistorie
 ```

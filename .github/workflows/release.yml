@@ -1,0 +1,84 @@
+# Reicht eine neue Version bei addons.mozilla.org (AMO) ein, sobald ein Tag wie v3.5.0
+# gepusht wird. Von Hand auf einem Branch gestartet: Probelauf ohne Einreichung.
+#
+# Benötigte Secrets (Settings → Secrets and variables → Actions), erhältlich unter
+# https://addons.mozilla.org/developers/addon/api/key/
+#   AMO_JWT_ISSUER   API-Schlüssel (JWT-Aussteller)
+#   AMO_JWT_SECRET   API-Geheimnis (JWT-Geheimnis)
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  firefox:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Tag mit Manifest-Version vergleichen
+        if: github.ref_type == 'tag'
+        run: |
+          version="$(node -p 'require("./manifest.json").version')"
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME passt nicht zur Manifest-Version $version"
+            exit 1
+          fi
+
+      - run: npm install --no-package-lock --ignore-scripts --no-audit --no-fund
+      - run: npm test
+      - run: npm run lint
+      - run: npm run lint:ext
+      - run: npm run build
+
+      - name: Metadaten für AMO erzeugen
+        run: |
+          node tools/amo-metadata.js > "$RUNNER_TEMP/amo-metadata.json"
+          cat "$RUNNER_TEMP/amo-metadata.json"
+
+      # Dasselbe Paket eignet sich für Chrome Web Store und Edge Add-ons.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nogender
+          path: web-ext-artifacts/*.zip
+          if-no-files-found: error
+
+      # Eine unbekannte ID würde AMO als neues Add-on anlegen statt als Update.
+      - name: Prüfen, ob das Add-on auf AMO existiert
+        if: github.ref_type == 'tag'
+        run: |
+          id="$(node -p 'require("./manifest.json").browser_specific_settings.gecko.id')"
+          if ! curl -fsS --retry 3 -o /dev/null "https://addons.mozilla.org/api/v5/addons/addon/$id/"; then
+            echo "::error::Add-on $id ist auf addons.mozilla.org nicht öffentlich gelistet"
+            exit 1
+          fi
+
+      # Wartet nicht auf die Freigabe durch Mozilla (--approval-timeout=0).
+      - name: Bei AMO einreichen
+        if: github.ref_type == 'tag'
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          if [ -z "$WEB_EXT_API_KEY" ] || [ -z "$WEB_EXT_API_SECRET" ]; then
+            echo "::error::Secrets AMO_JWT_ISSUER und AMO_JWT_SECRET fehlen"
+            exit 1
+          fi
+          npx --no-install web-ext sign --source-dir=. --channel=listed --approval-timeout=0 \
+            --amo-metadata="$RUNNER_TEMP/amo-metadata.json"

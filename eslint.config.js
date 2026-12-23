@@ -29,7 +29,7 @@ module.exports = [
 
   // Tests und Konfig laufen unter Node/CommonJS.
   {
-    files: ["test/**/*.js", "eslint.config.js"],
+    files: ["test/**/*.js", "tools/**/*.js", "eslint.config.js"],
     languageOptions: {
       ecmaVersion: 2023,
       sourceType: "commonjs",
