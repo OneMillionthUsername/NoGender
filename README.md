@@ -6,9 +6,8 @@ Formen auf Webseiten durch natürliches Deutsch ersetzt – z. B. `Ärzt:innen` 
 Natürliche Formen (`Ärztin`, `Lehrerinnen`, `meine Freundinnen`) bleiben unangetastet;
 nur wo dieselbe Gruppe zusätzlich im Maskulinum genannt wird, entfällt die Dopplung.
 
-Die Erweiterung arbeitet vollständig lokal. Die einzige optionale Netzanfrage ist ein
-Lookup auf [de.wiktionary.org](https://de.wiktionary.org), um seltene Pluralformen
-korrekt aufzulösen (siehe [Datenschutz](#datenschutz)).
+Die Erweiterung arbeitet vollständig lokal und stellt keine Netzanfragen (siehe
+[Datenschutz](#datenschutz)).
 
 ## Funktionsumfang
 
@@ -38,8 +37,8 @@ korrekt aufzulösen (siehe [Datenschutz](#datenschutz)).
 - **Indefinitpronomen**: `mensch`/`frau` (als Ersatz für „man") → `man`.
 - **Komposita**: `Bewegungsaktivist*innen` → `Bewegungsaktivisten`,
   `Lehrer*Innenzimmer` → `Lehrerzimmer`.
-- **Lexikon + Wiktionary**: ein eingebautes Lexikon häufiger Personenbezeichnungen,
-  ergänzt um einen abschaltbaren Wiktionary-Lookup für seltenere Wörter.
+- **Eingebautes Wörterbuch**: ein Lexikon häufiger Personenbezeichnungen, ergänzt um
+  rund 7.600 Personenwörter aus dem deutschsprachigen Wiktionary.
 - **Vollständige Seitenabdeckung**: Textknoten, Attribute (`title`, `alt`, `aria-label`
   …), `<meta>`-Tags, Seitentitel, JSON-LD, SVG-Text und Shadow DOM – auch geschlossene
   Shadow Roots und Web Components, deren Code erst später lädt (z. B. Kommentarbereiche
@@ -52,7 +51,7 @@ korrekt aufzulösen (siehe [Datenschutz](#datenschutz)).
   `Tür (innen)` sind normales Deutsch und bleiben stehen. Formen mit Leerzeichen am
   Marker (`Mieter: innen`) bleiben stehen – außer auf Seiten aus der Liste
   `SPACED_MARKER_DOMAINS` im Code; dort werden sie bei belegten Personenbezeichnungen
-  ersetzt (Lexikon, Wiktionary oder dasselbe Wort kompakt gegendert irgendwo auf der
+  ersetzt (Lexikon, Personenwörter oder dasselbe Wort kompakt gegendert irgendwo auf der
   Seite, `Mieter:innen`). Großes „I“ direkt am Marker (`Mieter*Innen`) gilt als eindeutig,
   außer nach `/` (`Außen/Innen`).
 
@@ -101,7 +100,7 @@ verfälschte Aussage. Diese **Ausschlussgruppe** wird nie gekürzt:
 - **Unpassende Beifügungen**: `die jungen Lehrerinnen und die alten Lehrer`,
   `Wir suchen Lehrerinnen, nicht Lehrer`, `der Arzt oder eine Ärztin`.
 - **Grammatik nicht sicher**: `die Ärztin oder Arzt` – der Artikel passt nicht zum Maskulinum.
-- **Singular ohne Artikel ohne Personenbeleg** (Lexikon, Wiktionary, Endung wie -er):
+- **Singular ohne Artikel ohne Personenbeleg** (Lexikon, Personenwörter, Endung wie -er):
   `Augustin oder August`.
 
 ## Installation
@@ -135,15 +134,15 @@ npm start          # startet Firefox mit geladener Erweiterung (Live-Reload)
 
 Über das Symbol in der Symbolleiste öffnet sich das Popup:
 
-- **Ein/Aus-Schalter** für die gesamte Erweiterung. Beim Ausschalten wird nur der
-  sichtbare Tab neu geladen; Hintergrund-Tabs ändern ab sofort nichts mehr und zeigen
-  den Originaltext beim nächsten Laden (so gehen dort keine ungespeicherten Eingaben verloren).
+- **Ein/Aus-Schalter** für die gesamte Erweiterung. Beim Ausschalten kehrt der
+  Originaltext sofort zurück, ohne dass die Seite neu lädt (Eingaben in Formularen bleiben
+  erhalten). Inhalte, die eine Seite gerade ausgeblendet und aus dem Dokument entfernt hat,
+  zeigen ihn erst nach dem Neuladen.
 - **Partizip-Formen**: `Studierende` → `Studenten` usw. separat abschaltbar.
 - **Doppelnennungen**: `Bürgerinnen und Bürger` → `Bürger` usw. separat abschaltbar.
-- **Wiktionary-Lookup**: abschaltbar; dann arbeitet die Erweiterung ohne jede Netzanfrage
-  nur mit dem eingebauten Lexikon und den Pluralregeln.
 - **Ausschlussliste**: einzelne Domains von der Verarbeitung ausnehmen –
-  entweder die aktuelle Seite per Klick oder eine Domain manuell hinzufügen.
+  entweder die aktuelle Seite per Klick oder eine Domain manuell hinzufügen. Ein Eintrag
+  gilt für alle Ports und Subdomains.
 - **Debug-Modus**: protokolliert jede Ersetzung in der Browser-Konsole (F12).
 
 Ob NoGender auf der aktuellen Seite arbeitet, zeigt schon das Symbol: Es ist **ausgegraut**,
@@ -162,7 +161,7 @@ Auf internen Browser-Seiten (`about:` …) und in Firefox für Android bleibt da
    Leerzeichen, das nur auf Seiten aus `SPACED_MARKER_DOMAINS` aufgelöst wird – braucht
    es einen Beleg, dass der Stamm eine Personenbezeichnung ist (`markerFormKind`).
 3. Der erkannte **Wortstamm** wird aufgelöst – zuerst über das eingebaute, maßgebliche
-   `LEXICON`, dann über den Wiktionary-Cache, zuletzt über regelbasierte
+   `LEXICON`, dann über die Personenwörter (`personEntry`), zuletzt über regelbasierte
    Plural-/Singularbildung (`toPlural`, `toSingular`).
 4. **Komposita** werden vom Wortende her am längsten passenden Stamm zerlegt
    (`Sozialarbeiter` → `Sozial` + `arbeiter`).
@@ -172,12 +171,12 @@ Auf internen Browser-Seiten (`about:` …) und in Firefox für Android bleibt da
    `Lehrerinnen und Lehrende` zu `Lehrer` wird. `isMascCounterpart` prüft das Paar,
    `isDoubletExcluded` und `singularDoubletOk` die Ausschlussgruppe.
 
-Bevor ein Block von Textknoten verarbeitet wird, sammelt `collectLookupStems` die Stämme,
-die sich lokal nicht auflösen lassen, und lädt sie gebündelt aus dem Cache bzw. von
-Wiktionary. Als Personenbeleg zählt dort der Abschnitt „Weibliche Wortformen“ – dass ein
-Wort ein Substantiv ist („Termin“, „Farbe“), genügt nicht.
+Die Personenwörter liegen in [`content/person-words.js`](content/person-words.js), eine Zeile je Wort mit
+Plural und Femininum. Aufgenommen ist nur, wozu das Wiktionary eine weibliche Wortform
+nennt – dass ein Wort ein Substantiv ist („Termin“, „Farbe“), genügt nicht.
 
-Der gesamte relevante Code steckt in [`nogender.js`](nogender.js); das Popup in
+Die gesamte Ersetzungslogik steckt in [`content/`](content/), nach Aufgaben getrennt
+(Überblick in [`content/nogender.js`](content/nogender.js)); das Popup in
 [`popup.html`](popup.html)/[`popup.js`](popup.js).
 
 ## Entwicklung
@@ -187,19 +186,31 @@ Voraussetzung: Node.js ≥ 18.
 ```bash
 npm install        # Dev-Abhängigkeiten (ESLint, web-ext)
 npm test           # Testsuite (Node-Test-Runner, ohne Netz/Browser)
+npx playwright install chromium   # einmalig: Browser für die Browser-Tests
+npm run test:browser   # Browser-Tests in Chromium
 npm run lint       # ESLint
 npm run lint:ext   # web-ext lint (Manifest-/Store-Prüfung)
 npm run build      # signierfertiges ZIP für Firefox unter web-ext-artifacts/
 npm run build:chromium   # ZIP für Chrome Web Store und Edge Add-ons
 ```
 
-Die Testsuite (`test/normalize.test.js`) lädt `nogender.js` direkt und prüft die reine
-Normalisierungslogik. Im Browser-Kontext bootet die Datei wie gewohnt; unter Node
-exportiert sie ihre reinen Funktionen (per `module.exports`), ohne Browser-APIs
-anzufassen.
+Die Testsuite (`test/normalize.test.js`) lädt die Dateien aus `content/` (über
+`tools/load-content.js`) und prüft die reine Normalisierungslogik. Die Verarbeitung im
+Browser (`content/dom.js`), das Umschalten und das Popup prüfen die Browser-Tests
+(`e2e/browser.js`) in Chromium. Auf GitHub laufen beide bei jedem Push.
 
 Die Versionsnummer steht nur in `manifest.json` (Popup und Content-Script lesen sie von
 dort) und in `package.json`; ein Test prüft, dass beide übereinstimmen.
+
+### Personenwörter aktualisieren
+
+`person-words.js` wird aus dem offiziellen Datenabzug des Wiktionary erzeugt (rund 270 MB)
+und nicht von Hand bearbeitet; Korrekturen gehören ins `LEXICON`, das Vorrang hat.
+
+```bash
+curl -O https://dumps.wikimedia.org/dewiktionary/latest/dewiktionary-latest-pages-articles.xml.bz2
+bzip2 -dc dewiktionary-latest-pages-articles.xml.bz2 | npm run build:words
+```
 
 ### Veröffentlichung
 
@@ -216,10 +227,13 @@ Voraussetzung sind die Repository-Secrets `AMO_JWT_ISSUER` und `AMO_JWT_SECRET`
 `EDGE_CLIENT_ID`, `EDGE_API_KEY` und `EDGE_PRODUCT_ID` (Partner Center, Seite „Publish API“
 und Übersicht der Erweiterung; der Schlüssel läuft regelmäßig ab) und `CHROME_PUBLISHER_ID`,
 `CHROME_ITEM_ID` und `CHROME_SERVICE_ACCOUNT_KEY`
-([Dienstkonto](https://developer.chrome.com/docs/webstore/service-accounts)). Von Hand auf einem
-Branch gestartet, macht der Workflow einen Probelauf ohne Einreichung und prüft dabei den
-Zugang zum Chrome Web Store. Die Pakete für Firefox
+([Dienstkonto](https://developer.chrome.com/docs/webstore/service-accounts)). Die Pakete für Firefox
 und Chromium (Chrome, Edge) hängen als Artefakt am Workflow-Lauf.
+
+**Nur ein Store:** auf GitHub unter Actions → Release → „Run workflow“ den Branch `master`
+und den Store wählen. Die Vorgabe „Probelauf“ reicht nichts ein und prüft nur den Zugang zum
+Chrome Web Store. Ein Tag reicht immer bei allen Stores ein – für eine Version, die schon
+einzeln eingereicht wurde, deshalb die übrigen Stores ebenfalls einzeln starten.
 
 ### Projektstruktur
 
@@ -227,11 +241,21 @@ und Chromium (Chrome, Edge) hängen als Artefakt am Workflow-Lauf.
 manifest.json      WebExtension-Manifest (MV3, Firefox und Chromium)
 browser-compat.js  Browser-API-Namespace für Chromium
 service-worker.js  Chromium-Hintergrundskript-Einstiegspunkt
-nogender.js        Content-Script – die gesamte Ersetzungslogik
+content/           Content-Scripts – die gesamte Ersetzungslogik
+  nogender.js      Einstieg: Einstellungen laden, starten, auf Änderungen reagieren
+  settings.js      Einstellungen, Seitenadresse, Debug-Ausgabe
+  person-words.js  Personenwörter aus dem Wiktionary (erzeugt)
+  lexicon.js       kuratierte Wörterbücher (LEXICON …)
+  forms.js         Plural, Singular, Kasus, Komposita, Partizipien
+  patterns.js      Erkennungsmuster
+  doublets.js      Doppelnennungen
+  normalize.js     Umwandlung eines Textes
+  dom.js           Verarbeitung der Seite, Observer
 background.js      Hintergrundskript – graut das Toolbar-Icon aus, wenn inaktiv
 popup.html/.js     Bedienoberfläche (Ein/Aus, Ausschlussliste, Debug)
 test/              Testsuite (Node-Test-Runner)
-tools/             Hilfsskripte für die Veröffentlichung
+e2e/               Browser-Tests (Playwright, Chromium)
+tools/             Hilfsskripte für Personenwörter und Veröffentlichung
 icons/             Symbole
 _locales/de/       Name und Kurzbeschreibung für Browser und Stores
 CHANGELOG.md       Versionshistorie
@@ -241,22 +265,15 @@ CHANGELOG.md       Versionshistorie
 
 - Es werden **keine** personenbezogenen Daten erhoben, gespeichert oder übertragen.
 - Einstellungen liegen ausschließlich lokal in `browser.storage.local`.
-- Die **einzige** ausgehende Anfrage geht an die öffentliche API von
-  `de.wiktionary.org`, um Beugungsformen unbekannter Wörter nachzuschlagen – und nur,
-  wenn Lexikon und Regeln nicht ausreichen. Übertragen wird dabei nur das
-  nachzuschlagende Wort: ohne Cookies und ohne Referer, also ohne Bezug zur besuchten
-  Seite. Der Lookup lässt sich im Popup abschalten.
-- Ergebnisse werden 30 Tage im Speicher der Erweiterung (`browser.storage.local`)
-  zwischengespeichert. Webseiten können diesen Cache nicht lesen.
-- Berechtigungen: `storage` für Einstellungen und Cache, `activeTab` für die Domain des
-  aktuellen Tabs im Popup („aktuelle Seite ausschließen“) – nur solange das Popup offen ist –
-  sowie Zugriff auf `de.wiktionary.org` für den optionalen Wörter-Lookup.
+- Die Erweiterung stellt **keine** Netzanfragen. Alle Wörter und Regeln sind enthalten.
+- Berechtigungen: `storage` für Einstellungen, `activeTab` für die Domain des aktuellen
+  Tabs im Popup („aktuelle Seite ausschließen“) – nur solange das Popup offen ist.
 
 ## Mitwirken
 
 Beiträge sind willkommen. Für den Einstieg eignen sich besonders:
 
-- **Lexikon erweitern**: weitere Personenbezeichnungen in `LEXICON` ergänzen. Wichtig:
+- **Lexikon erweitern**: weitere Personenbezeichnungen in `LEXICON` (`content/lexicon.js`) ergänzen. Wichtig:
   Schlüssel ist immer der **gegenderte Stamm** (ohne End-`e`), z. B. `kolleg` für
   „Kollege"/„Kolleg:innen", nicht `kollege`. Optional: `m` für das Maskulinum, wenn
   `sg` feminin ist (`ärzt`: `sg:"Ärztin"`, `m:"Arzt"`), und `exact: true`, wenn der
@@ -285,11 +302,10 @@ mit Tests absichern.
   Seiten aus `SPACED_MARKER_DOMAINS` (samt Subdomains) aufgelöst, sonst bleiben sie
   wegen zu vieler Falschtreffer stehen. Die Liste steht im Code, nicht im Popup.
 - **Personenbeleg**: Formen mit Leerzeichen (auf den gelisteten Seiten) und großem „I“
-  nach `/` (`Maurer/Innen`) brauchen einen Beleg: Lexikon, Wiktionary oder dasselbe Wort
-  kompakt gegendert auf derselben Seite. Steht so ein Wort allein und ist der Lookup
-  abgeschaltet, bleibt es stehen.
-- **Pluralregeln** sind Faustregeln: seltene Ausnahmen (z. B. `Barbar:innen` →
-  `Barbare` statt `Barbaren`) löst nur Wiktionary richtig auf.
+  nach `/` (`Maurer/Innen`) brauchen einen Beleg: Lexikon, Personenwörter oder dasselbe Wort
+  kompakt gegendert auf derselben Seite. Steht ein unbekanntes Wort allein, bleibt es stehen.
+- **Pluralregeln** sind Faustregeln für Wörter, die weder im Lexikon noch in den
+  Personenwörtern stehen; seltene Ausnahmen können falsch gebeugt werden.
 - **Doppelnennungen** werden nur innerhalb eines Textknotens erkannt; verteilt sich eine
   über mehrere HTML-Elemente (`<a>Bürgerinnen</a> und Bürger`), bleibt sie stehen. Paare
   aus verschiedenen Wörtern (`Prinzessinnen und Prinzen`, `Kauffrauen und Kaufmänner`) und
@@ -299,9 +315,11 @@ mit Tests absichern.
 
 ## Lizenz
 
-[GNU General Public License v3.0 oder später](LICENSE) (GPL-3.0-or-later).
+[GNU General Public License v3.0 oder später](LICENSE) (GPL-3.0-or-later). Ausgenommen ist
+`person-words.js`: Die Wortliste steht unter
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
 ## Danksagung
 
-Beugungsformen stammen aus dem [deutschsprachigen Wiktionary](https://de.wiktionary.org),
+Die Personenwörter stammen aus dem [deutschsprachigen Wiktionary](https://de.wiktionary.org),
 dessen Inhalte unter [CC BY-SA](https://creativecommons.org/licenses/by-sa/4.0/) stehen.

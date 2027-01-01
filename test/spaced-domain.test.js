@@ -6,12 +6,11 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 
-const SCRIPT = require.resolve("../nogender.js");
+const { loadContent } = require("../tools/load-content.js");
 
 function loadFor(hostname) {
   globalThis.location = { hostname };
-  delete require.cache[SCRIPT];
-  try { return require(SCRIPT); } finally { delete globalThis.location; delete require.cache[SCRIPT]; }
+  try { return loadContent(); } finally { delete globalThis.location; }
 }
 
 const DOMAIN = loadFor("").SPACED_MARKER_DOMAINS[0];
@@ -55,8 +54,7 @@ for (const host of [DOMAIN, "www." + DOMAIN, "online." + DOMAIN]) {
     const ng = loadFor(host);
     expectAll(ng, SPACED);
     expectAll(ng, SAME_EVERYWHERE);
-    expectAll(ng, [["Maurer:innen und Maurer: innen", "Maurer und Maurer"]]);
-    assert.deepEqual([...ng.collectLookupStems("Farbe: innen weiß", new Set())], ["farbe"]);
+    expectAll(ng, [["Grummler:innen und Grummler: innen", "Grummler und Grummler"]]);
   });
 }
 
@@ -66,9 +64,6 @@ for (const host of ["andere-seite.de", "nicht" + DOMAIN, DOMAIN + ".evil.com", "
     expectAll(ng, SPACED.map(([input]) => [input, input]));
     expectAll(ng, SAME_EVERYWHERE);
     // Die kompakte Form wird aufgelöst, die mit Leerzeichen nicht.
-    expectAll(ng, [["Maurer:innen und Maurer: innen", "Maurer und Maurer: innen"]]);
-    // Kein Wiktionary-Lookup für Formen, die ohnehin stehen bleiben.
-    assert.deepEqual([...ng.collectLookupStems("Maurer: innen", new Set())], []);
-    assert.deepEqual([...ng.collectLookupStems("Farbe: innen weiß", new Set())], []);
+    expectAll(ng, [["Grummler:innen und Grummler: innen", "Grummler und Grummler: innen"]]);
   });
 }

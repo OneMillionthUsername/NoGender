@@ -1,7 +1,7 @@
 {
   "name": "nogender",
-  "version": "3.6.0",
-  "description": "Browser-Erweiterung, die künstlich gegenderte Formen auf Webseiten durch natürliches Deutsch ersetzt. Läuft lokal, mit optionalem Wiktionary-Lookup.",
+  "version": "3.7.0",
+  "description": "Browser-Erweiterung, die künstlich gegenderte Formen auf Webseiten durch natürliches Deutsch ersetzt. Läuft vollständig lokal.",
   "private": true,
   "license": "GPL-3.0-or-later",
   "homepage": "https://github.com/OneMillionthUsername/NoGender",
@@ -11,16 +11,26 @@
   },
   "scripts": {
     "test": "node --test",
+    "test:browser": "node --test e2e/browser.js",
     "lint": "eslint .",
     "lint:ext": "web-ext lint --source-dir=.",
     "start": "web-ext run --source-dir=.",
     "build": "web-ext build --source-dir=. --overwrite-dest",
-    "build:chromium": "node tools/build-chromium.js"
+    "build:chromium": "node tools/build-chromium.js",
+    "build:words": "node tools/build-person-words.js"
   },
   "webExt": {
     "ignoreFiles": [
-      "test", "tools", "web-ext-artifacts", "nogender.js.bak", "package.json", "package-lock.json",
-      "eslint.config.js", "README.md", "todo.txt"
+      "test",
+      "e2e",
+      "tools",
+      "web-ext-artifacts",
+      "nogender.js.bak",
+      "package.json",
+      "package-lock.json",
+      "eslint.config.js",
+      "README.md",
+      "todo.txt"
     ]
   },
   "engines": {
@@ -30,6 +40,7 @@
     "@eslint/js": "^9.0.0",
     "eslint": "^9.0.0",
     "globals": "^15.0.0",
+    "playwright": "1.63.0",
     "web-ext": "^8.0.0"
   }
 }

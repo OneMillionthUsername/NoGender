@@ -2,7 +2,7 @@
 
 // ── Zustand ───────────────────────────────────────────────────
 const DEFAULT = {
-  enabled: true, blockedDomains: [], participles: true, doublets: true, wiktionary: true,
+  enabled: true, blockedDomains: [], participles: true, doublets: true,
 };
 let cfg = { ...DEFAULT };
 let tabHost = null;
@@ -26,16 +26,22 @@ function showToast(msg, type = "ok", duration = 2500) {
 }
 
 // ── Domain-Hilfsfunktionen ────────────────────────────────────
+// Hostname wie in `location.hostname`: ohne Protokoll, Port und Pfad, Umlaute umgewandelt.
+// "" = keine gültige Adresse.
 function cleanDomain(raw) {
-  return raw.trim()
-    .replace(/^https?:\/\//, "")
-    .replace(/^www\./, "")
-    .replace(/\/.*$/, "")
-    .toLowerCase();
+  const text = raw.trim();
+  try {
+    return new URL(/^[a-z][a-z\d+.-]*:\/\//i.test(text) ? text : "http://" + text)
+      .hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
 }
 
+// Namen ohne Punkt sind meist Tippfehler – außer "localhost" und der offenen Seite (Intranet).
 function isValidDomain(d) {
-  return d.length > 2 && d.includes(".") && !/\s/.test(d);
+  if (d.includes("%")) return false;   // Leer- und Sonderzeichen, von URL() umgeschrieben
+  return d.includes(".") || d === "localhost" || /^\[.+\]$/.test(d) || (!!d && d === tabHost);
 }
 
 // ── Storage ───────────────────────────────────────────────────
@@ -78,10 +84,9 @@ function render() {
   document.getElementById("enabledToggle").checked = cfg.enabled;
   updateStatus();
 
-  // Partizip-, Doppelnennungs- und Wiktionary-Toggle (Default an, falls nicht gesetzt)
+  // Partizip- und Doppelnennungs-Toggle (Default an, falls nicht gesetzt)
   document.getElementById("participlesToggle").checked = cfg.participles !== false;
   document.getElementById("doubletsToggle").checked    = cfg.doublets !== false;
-  document.getElementById("wiktionaryToggle").checked  = cfg.wiktionary !== false;
 
   // Domain-Liste
   const list = document.getElementById("domainList");
@@ -156,13 +161,13 @@ function updateCurrentHint() {
 
 // ── Aktionen ──────────────────────────────────────────────────
 function addDomain(raw) {
-  const d = cleanDomain(raw);
-  if (!d) {
+  if (!raw.trim()) {
     showToast("Bitte eine Domain eingeben.", "err");
     return;
   }
+  const d = cleanDomain(raw);
   if (!isValidDomain(d)) {
-    showToast("Ungültige Domain: " + d, "err");
+    showToast("Ungültige Domain: " + raw.trim(), "err");
     return;
   }
   if (cfg.blockedDomains.includes(d)) {
@@ -204,15 +209,6 @@ document.getElementById("doubletsToggle").addEventListener("change", e => {
     e.target.checked
       ? "✓ Doppelnennungen werden gekürzt."
       : "Doppelnennungen bleiben unverändert."
-  );
-});
-
-document.getElementById("wiktionaryToggle").addEventListener("change", e => {
-  saveConfig(
-    { wiktionary: e.target.checked },
-    e.target.checked
-      ? "✓ Seltene Wörter werden bei Wiktionary nachgeschlagen."
-      : "Keine Anfragen mehr an Wiktionary (nur eingebautes Lexikon)."
   );
 });
 
