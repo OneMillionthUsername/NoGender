@@ -13,7 +13,8 @@ korrekt aufzulösen (siehe [Datenschutz](#datenschutz)).
 ## Funktionsumfang
 
 - **Viele Marker**: `:`, `*`, `·`, `•`, `‧`, `∙`, `⋅`, `⋆`, `_`, `/` sowie die
-  typografischen Varianten `∗`, `⁎`, `꞉`, `∶` (z. B. `Mieter:innen`, `Mieter*innen`, `Mieter_innen`).
+  typografischen Varianten `∗`, `⁎`, `꞉`, `∶` (z. B. `Mieter:innen`, `Mieter*innen`, `Mieter_innen`)
+  und alle übrigen Unicode-Asterisken wie `✱`, `✳`, `✽`, `❋`, `＊` (`Mieter✱innen`).
 - **Singular & Plural**: `Ärzt:in` → `Ärztin`, `Ärzt:innen` → `Ärzte`.
 - **Binnen-I**: `LehrerInnen` → `Lehrer`, `BürgerIn` → `Bürger`.
 - **Klammerformen**: `Lehrer(innen)` → `Lehrer`, `Bürger(in)` → `Bürger`.

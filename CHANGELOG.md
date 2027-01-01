@@ -1,4 +1,18 @@
 # Changelog
+## 3.6.0 (2027-01-01)
+
+Unicode-Sternchen zum Kopieren umgehen den Filter nicht mehr. Neue Funktion, deshalb ein Minor-Sprung.
+
+Herzlichen Dank für den Hinweis per E-Mail!
+
+### Neue Funktionen
+- **Alle Unicode-Asterisken als Marker**: „Lehrer✱innen", „Lehrer✽innen", „Lehrer＊innen" oder „Lehrer✳️innen" → „Lehrer". Das gilt auch für Singular, Artikel und Komposita („jede❋r Ärzt❋in" → „jeder Arzt").
+
+### Wartung
+- **Tests**: 2 neue Testfälle (124 insgesamt).
+
+---
+
 ## 3.5.0 (2026-12-23)
 
 NoGender läuft jetzt auch in Chrome, Edge und Brave. Neue Funktion, deshalb ein Minor-Sprung.

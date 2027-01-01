@@ -798,6 +798,36 @@ test("weitere Marker-Varianten", () => {
   expect("Ärzt:innen- und Patient:innenverbände", "Ärzte- und Patientenverbände");
 });
 
+// Zum Kopieren geteilte Unicode-Sternchen sollen den Filter nicht umgehen.
+test("alle Unicode-Asterisken als Marker", () => {
+  const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+  const codes = [
+    0x002A, 0x0359, 0x2042, 0x204E, 0x2051, 0x20F0, 0x2217, 0x229B, ...range(0x2722, 0x2725),
+    ...range(0x2731, 0x2733), ...range(0x273A, 0x273D), 0x2743, ...range(0x2749, 0x274B),
+    0x29C6, 0x2A6E, 0xA673, 0xFE61, 0xFF0A, ...range(0x1F7AF, 0x1F7BF),
+  ];
+  const VS_TEXT  = String.fromCharCode(0xFE0E);   // Textdarstellung
+  const VS_EMOJI = String.fromCharCode(0xFE0F);   // Emoji-Darstellung
+  const KEYCAP   = String.fromCharCode(0x20E3);   // Tastenfeld-Zeichen
+  const markers = codes.map(c => String.fromCodePoint(c));
+  markers.push("✳" + VS_TEXT, "✳" + VS_EMOJI, "*" + VS_EMOJI + KEYCAP);
+  for (const marker of markers) {
+    expect(`die Lehrer${marker}innen`, "die Lehrer");
+    expect(`Ärzt${marker}in`, "Ärztin");
+    expect(`Lehrer(${marker}innen)`, "Lehrer");
+    expect(`Lehrer${marker}innenzimmer`, "Lehrerzimmer");
+    expect(`jede${marker}r Ärzt${marker}in`, "jeder Arzt");
+    expect(`der${marker}die Nutzer${marker}in`, "der Nutzer");
+  }
+});
+
+test("Unicode-Asterisken außerhalb von Gendering bleiben stehen", () => {
+  for (const text of [
+    "✱ Hinweis", "Preis✱ inklusive Steuer", "Blumen ✽ Innenhof ✽ Garten", "✳️ Neu",
+    "Taste *️⃣ drücken", "Farbe ✻ innen weiß", "Termin ✱ in Wien",
+  ]) expect(text, text);
+});
+
 // ─────────────────────────────────────────────────────────────
 // Unsichtbare Zeichen
 // ─────────────────────────────────────────────────────────────

@@ -935,8 +935,18 @@
   // Bindestrich wird bewusst NICHT als Gender-Marker unterstützt:
   // Er ist als Gendering-Form extrem selten, kollidiert aber häufig mit normalen
   // deutschen Komposita (Standard-installationen), CLI-Flags (tail -n), URLs und Code.
-  // Neben den gängigen Zeichen auch typografische Varianten (∗ ⁎ ꞉ ∶).
-  const MARKER = "[:*·•‧∙⋅⋆_/∗⁎꞉∶]";
+  // Neben den gängigen Zeichen auch typografische Varianten (∗ ⁎ ꞉ ∶) und die übrigen
+  // Unicode-Zeichen, die "Asterisk" heißen – sie ließen sich sonst zur Umgehung in den Text
+  // kopieren ("Lehrer✱innen"). Zeichen jenseits von U+FFFF brauchen das `u`-Flag, das alle
+  // Muster mit MARKER tragen.
+  const ASTERISKS =
+    "*∗⁎⁑⁂⊛⧆⩮꙳﹡＊✢✣✤✥✱✲✳✺✻✼✽❃❉❊❋" +
+    "\\u{1F7AF}-\\u{1F7BF}";          // 🞯 … 🞿 (fünf-, sechs- und achtstrahlig)
+  const COMBINING_ASTERISKS = "\\u0359|\\u20F0";   // unter bzw. über dem letzten Buchstaben
+  // Dahinter kann ein Darstellungszeichen für Text/Emoji stehen ("✳️") und das
+  // Tastenfeld-Zeichen U+20E3 ("*️⃣").
+  const MARKER = "(?:[:·•‧∙⋅⋆_/꞉∶" + ASTERISKS + "](?:\\uFE0E|\\uFE0F)?\\u20E3?|" +
+    COMBINING_ASTERISKS + ")";
   // Der Stamm beginnt am Wortanfang. Das ändert keine Treffer, erspart der Regex-Engine
   // aber, es an jeder Position mitten im Wort erneut zu versuchen (≈ Faktor 3).
   const STEM   = "(?<![\\p{L}])([\\p{L}]{2,})";
