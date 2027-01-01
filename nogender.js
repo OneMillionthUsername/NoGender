@@ -695,12 +695,21 @@
     "dutzenden","hunderten","tausenden","zehntausenden","hunderttausenden",
   ]);
 
+  // Die Wörter vor `offset`, höchstens 200 Zeichen weit: Gebraucht werden nur die letzten
+  // vier, und bei jedem Treffer den ganzen Text zu zerlegen wäre quadratisch.
+  function tokensBefore(text, offset) {
+    const from = Math.max(0, offset - 200);
+    const tokens = text.slice(from, offset).split(/\s+/);
+    if (from > 0) tokens.shift();                // womöglich angeschnittenes Wort
+    return tokens;
+  }
+
   // Konservative Kasus-Heuristik: Steht direkt vor der gegenderten Plural-Form
   // (höchstens durch Artikel/Adjektive getrennt) ein eindeutiger Dativ-Auslöser?
   // Großgeschriebene Wörter (vermutlich Nomen) und nachgestellte Klausel-Satzzeichen
   // beenden die Suche, damit ein Auslöser vor einem ANDEREN Nomen nicht übergreift.
   function isDativContext(text, offset) {
-    const words = text.slice(0, offset).split(/\s+/);
+    const words = tokensBefore(text, offset);
     for (let i = words.length - 1, seen = 0; i >= 0 && seen < 4; i--) {
       const raw = words[i];
       if (!raw) continue;
@@ -738,7 +747,7 @@
   // Partizip). Ein erkanntes Determinativ wird VOR dem Großschreibungs-Stopp geprüft,
   // damit großgeschriebene Determinative am Satzanfang ("Eine …") noch greifen.
   function leadDeterminer(text, offset) {
-    const toks = text.slice(0, offset).split(/\s+/);
+    const toks = tokensBefore(text, offset);
     for (let i = toks.length - 1, seen = 0; i >= 0 && seen < 4; i--) {
       const raw = toks[i];
       if (!raw) continue;
@@ -832,8 +841,10 @@
   const WORD_START = "(?<![\\p{L}\\p{N}_])";
   const WORD_END   = "(?![\\p{L}\\p{N}_\\/])";
 
+  // `(?<!\s)`: nur am Anfang einer Leerraumfolge ansetzen. Sonst beginnt die Suche an jedem
+  // Leerzeichen neu – quadratische Laufzeit bei langen Folgen.
   const reGenderInfo = new RegExp(
-    "\\s*[(\\[]\\s*(?:" +
+    "(?<!\\s)\\s*[(\\[]\\s*(?:" +
       "(?:m|w|d|f|x|div|divers)\\s*(?:[\\/|]\\s*(?:m|w|d|f|x|div|divers)\\s*)+" +
       "|all genders|alle geschlechter|gn\\*?" +
     ")\\s*[)\\]]",
@@ -1682,6 +1693,56 @@
 
   const processed = new WeakSet();
 
+  // Schleifenschutz: Manche Seiten setzen ihren Text sofort zurück, sobald er sich ändert.
+  // Ohne Bremse ersetzen beide Seiten endlos im Wechsel. Wird derselbe Ausgangstext in mehr
+  // als REPEAT_MAX Durchläufen kurz nacheinander ersetzt, ruht er für REPEAT_PAUSE_MS und wird
+  // dann einmal erneut versucht – es geht nichts verloren, auch bei einem Fehlalarm.
+  const REPEAT_MAX      = 30;
+  const REPEAT_GAP_MS   = 1000;
+  const REPEAT_PAUSE_MS = 2000;
+  const repeats  = new Map();   // Ausgangstext → { pass, count, last, until }
+  const deferred = new Map();   // Funktion → Set ihrer zurückgestellten Argumente
+  let pass = 0;                 // laufender Durchlauf; mehrere Treffer in einem zählen einfach
+  let deferredTimer = null;
+
+  // Vor jedem Ersetzen aufrufen. true = jetzt nicht ersetzen; `retry(arg)` läuft später.
+  function isContested(original, retry, arg) {
+    const now = Date.now();
+    let entry = repeats.get(original);
+    if (!entry || now - Math.max(entry.last, entry.until) > REPEAT_GAP_MS) {
+      if (repeats.size >= 500) {
+        for (const [key, e] of repeats) {
+          if (now - Math.max(e.last, e.until) > REPEAT_GAP_MS) repeats.delete(key);
+        }
+        if (repeats.size >= 500) repeats.clear();
+      }
+      entry = { pass: null, count: 0, last: now, until: 0 };
+      repeats.set(original, entry);
+    }
+    if (now >= entry.until) {
+      if (entry.pass !== pass) { entry.pass = pass; entry.count++; }
+      entry.last = now;
+      if (entry.count <= REPEAT_MAX) return false;
+      entry.count = REPEAT_MAX - 1;              // nach der Pause genau ein neuer Versuch
+      entry.until = now + REPEAT_PAUSE_MS;
+    }
+    if (!deferred.has(retry)) deferred.set(retry, new Set());
+    deferred.get(retry).add(arg);
+    deferredTimer ??= setTimeout(runDeferred, REPEAT_PAUSE_MS);
+    return true;
+  }
+
+  function runDeferred() {
+    deferredTimer = null;
+    const jobs = [...deferred];
+    deferred.clear();
+    if (!active) return;
+    pass++;
+    for (const [retry, args] of jobs) for (const arg of args) retry(arg);
+  }
+
+  const processTextNode = node => processBatch([node]);
+
   // Gilt für den Erstdurchlauf UND für Knoten aus dem MutationObserver – Text, der
   // nachträglich in Code-Blöcke gestreamt wird (KI-Chats), bleibt so ebenfalls unberührt.
   function acceptTextNode(node) {
@@ -1718,6 +1779,7 @@
       const original = originals[i];
       const replaced = normalizeGenderedText(original);
       if (replaced !== original) {
+        if (isContested(original, processTextNode, node)) return;
         node.nodeValue = replaced;
         if (debugEnabled) {
           debug("✓", JSON.stringify(original.trim()), "→", JSON.stringify(replaced.trim()));
@@ -1785,6 +1847,7 @@
           const combined = cur.text + markerText;
           const replaced = normalizeGenderedText(combined);
           if (replaced !== combined) {
+            if (isContested(combined, normalizeSplitMarkersInElement, element)) return;
             cur.node.nodeValue = replaced;
             markerNodes.forEach(n => { n.nodeValue = ""; });
           }
@@ -1828,7 +1891,9 @@
       const orig = element.getAttribute(attr);
       if (!orig?.trim()) continue;
       const repl = normalizeGenderedText(orig);
-      if (repl !== orig) element.setAttribute(attr, repl);
+      if (repl !== orig && !isContested(orig, normalizeElementAttributes, element)) {
+        element.setAttribute(attr, repl);
+      }
     }
   }
 
@@ -1841,7 +1906,7 @@
   function normalizeDocumentTitle(doc = document) {
     if (typeof doc?.title !== "string") return;
     const r = normalizeGenderedText(doc.title);
-    if (r !== doc.title) doc.title = r;
+    if (r !== doc.title && !isContested(doc.title, normalizeDocumentTitle, doc)) doc.title = r;
   }
 
   function normalizeMetaTags(doc = document) {
@@ -1849,7 +1914,7 @@
       const orig = meta.getAttribute("content");
       if (!orig) return;
       const r = normalizeGenderedText(orig);
-      if (r !== orig) meta.setAttribute("content", r);
+      if (r !== orig && !isContested(orig, normalizeMetaTags, doc)) meta.setAttribute("content", r);
     });
   }
 
@@ -1881,7 +1946,9 @@
         // formatierte JSON-LD ohne Grund kompaktiert (und der Head-Observer erneut ausgelöst).
         const state = { changed: false };
         const value = normalizeJsonLdValue(JSON.parse(orig), undefined, state);
-        if (state.changed) s.textContent = JSON.stringify(value);
+        if (state.changed && !isContested(orig, normalizeJsonLdScripts, root)) {
+          s.textContent = JSON.stringify(value);
+        }
       } catch {}
     });
   }
@@ -1893,7 +1960,7 @@
         let n;
         while ((n = w.nextNode())) {
           const r = normalizeGenderedText(n.nodeValue || "");
-          if (r !== n.nodeValue) n.nodeValue = r;
+          if (r !== n.nodeValue && !isContested(n.nodeValue, processTextNode, n)) n.nodeValue = r;
         }
       });
     } catch {}
@@ -1987,14 +2054,19 @@
     let isFlushing = false;
 
     const getTopLevelElements = elements => {
-      const list = [...elements].filter(el => el?.isConnected);
-      if (list.length < 2) return list;
-      return list.filter(el => !list.some(other => other !== el && other.contains(el)));
+      // Nur die Vorfahren prüfen statt jedes Element mit jedem zu vergleichen: Seiten fügen
+      // manchmal Tausende Elemente auf einmal ein.
+      return [...elements].filter(el => {
+        if (!el?.isConnected) return false;
+        for (let p = el.parentNode; p; p = p.parentNode) if (elements.has(p)) return false;
+        return true;
+      });
     };
 
     const flush = () => {
       rafId = null;
       if (isFlushing || !active) return;
+      pass++;
 
       for (const el of pendingAttrs) normalizeElementAttributes(el);
       pendingAttrs.clear();
@@ -2076,6 +2148,7 @@
     const run = () => {
       queued = false;
       if (!active) return;
+      pass++;
       normalizeDocumentTitle(doc);
       normalizeMetaTags(doc);
       normalizeJsonLdScripts(doc);
@@ -2108,6 +2181,10 @@
     pendingHosts.clear();
     clearTimeout(pendingTimer);
     pendingTimer = null;
+    repeats.clear();
+    deferred.clear();
+    clearTimeout(deferredTimer);
+    deferredTimer = null;
     WAKE_EVENTS.forEach(type => window.removeEventListener(type, wakePendingCheck, WAKE_OPTIONS));
   }
 
