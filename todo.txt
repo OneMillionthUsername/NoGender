@@ -7,5 +7,5 @@ OPTIONAL: Genus-Kürzel ohne Klammern ("Developer m/f/x")
 - Idee: zweite, strengere Variante – Leerraum (optional mit "-"/"–") davor, mindestens
   drei Glieder aus m/w/d/f/x/div/divers mit "/" oder "|", danach Wortende (kein
   Buchstabe, keine Ziffer, kein "/"). Zweigliedrige Formen ("m/w") bleiben zu mehrdeutig.
-- Mitziehen: Vorfilter, Übersicht oben in nogender.js, Test "Genus-Kürzel-Varianten"
+- Mitziehen: Vorfilter, Übersicht oben in content/patterns.js, Test "Genus-Kürzel-Varianten"
   inkl. Gegenbeispielen ("UI/UX", "m/s", "km/h", URL-Pfade).

@@ -8,12 +8,18 @@ NoGender arbeitet jetzt vollständig lokal: Die Personenwörter aus dem Wiktiona
 
 ### Fehlerbehebungen
 - **Plural** vieler Wörter: „Belgier:innen" → „Belgier" (statt „Belgiere"), „Gemeinderät:innen" → „Gemeinderäte", „Brückenbauer:innen" → „Brückenbauer" (statt „Brückenbauern").
+- **Ausschlussliste**: `localhost`, Adressen mit Port und Domains mit Umlauten funktionieren jetzt.
+- **Kein Einfrieren** mehr, wenn eine Seite Tausende Elemente auf einmal einfügt oder sehr lange Leerzeichenfolgen enthält.
+- **Schleifenschutz**: Setzt eine Seite ihren Text immer wieder zurück, ersetzt NoGender ihn nur noch alle zwei Sekunden statt ständig.
 
 ### Geändertes Verhalten
 - **Keine Netzanfragen mehr**: Der Wiktionary-Lookup und sein Schalter im Popup entfallen, ebenso die Berechtigung für `de.wiktionary.org`. Zwischengespeicherte Antworten werden beim Update gelöscht.
+- **Ausschalten ohne Neuladen**: Der Originaltext kehrt sofort zurück, auch in Hintergrund-Tabs und beim Umschalten von Partizipien und Doppelnennungen. Eingaben in Formularen bleiben erhalten.
 
 ### Wartung
 - **Wortliste** wird mit `npm run build:words` aus dem offiziellen Datenabzug des Wiktionary erzeugt.
+- **Aufteilung**: Die Ersetzungslogik liegt jetzt nach Aufgaben getrennt in `content/`.
+- **Feste Versionen** der Entwicklungswerkzeuge (`package-lock.json`); Tests laufen bei jeder Änderung auf GitHub.
 - **Tests**: 9 neue Testfälle (131 insgesamt).
 
 ---

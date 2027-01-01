@@ -134,13 +134,15 @@ npm start          # startet Firefox mit geladener Erweiterung (Live-Reload)
 
 Über das Symbol in der Symbolleiste öffnet sich das Popup:
 
-- **Ein/Aus-Schalter** für die gesamte Erweiterung. Beim Ausschalten wird nur der
-  sichtbare Tab neu geladen; Hintergrund-Tabs ändern ab sofort nichts mehr und zeigen
-  den Originaltext beim nächsten Laden (so gehen dort keine ungespeicherten Eingaben verloren).
+- **Ein/Aus-Schalter** für die gesamte Erweiterung. Beim Ausschalten kehrt der
+  Originaltext sofort zurück, ohne dass die Seite neu lädt (Eingaben in Formularen bleiben
+  erhalten). Inhalte, die eine Seite gerade ausgeblendet und aus dem Dokument entfernt hat,
+  zeigen ihn erst nach dem Neuladen.
 - **Partizip-Formen**: `Studierende` → `Studenten` usw. separat abschaltbar.
 - **Doppelnennungen**: `Bürgerinnen und Bürger` → `Bürger` usw. separat abschaltbar.
 - **Ausschlussliste**: einzelne Domains von der Verarbeitung ausnehmen –
-  entweder die aktuelle Seite per Klick oder eine Domain manuell hinzufügen.
+  entweder die aktuelle Seite per Klick oder eine Domain manuell hinzufügen. Ein Eintrag
+  gilt für alle Ports und Subdomains.
 - **Debug-Modus**: protokolliert jede Ersetzung in der Browser-Konsole (F12).
 
 Ob NoGender auf der aktuellen Seite arbeitet, zeigt schon das Symbol: Es ist **ausgegraut**,
@@ -169,11 +171,12 @@ Auf internen Browser-Seiten (`about:` …) und in Firefox für Android bleibt da
    `Lehrerinnen und Lehrende` zu `Lehrer` wird. `isMascCounterpart` prüft das Paar,
    `isDoubletExcluded` und `singularDoubletOk` die Ausschlussgruppe.
 
-Die Personenwörter liegen in [`person-words.js`](person-words.js), eine Zeile je Wort mit
+Die Personenwörter liegen in [`content/person-words.js`](content/person-words.js), eine Zeile je Wort mit
 Plural und Femininum. Aufgenommen ist nur, wozu das Wiktionary eine weibliche Wortform
 nennt – dass ein Wort ein Substantiv ist („Termin“, „Farbe“), genügt nicht.
 
-Die gesamte Ersetzungslogik steckt in [`nogender.js`](nogender.js); das Popup in
+Die gesamte Ersetzungslogik steckt in [`content/`](content/), nach Aufgaben getrennt
+(Überblick in [`content/nogender.js`](content/nogender.js)); das Popup in
 [`popup.html`](popup.html)/[`popup.js`](popup.js).
 
 ## Entwicklung
@@ -189,10 +192,9 @@ npm run build      # signierfertiges ZIP für Firefox unter web-ext-artifacts/
 npm run build:chromium   # ZIP für Chrome Web Store und Edge Add-ons
 ```
 
-Die Testsuite (`test/normalize.test.js`) lädt `nogender.js` direkt und prüft die reine
-Normalisierungslogik. Im Browser-Kontext bootet die Datei wie gewohnt; unter Node
-exportiert sie ihre reinen Funktionen (per `module.exports`), ohne Browser-APIs
-anzufassen.
+Die Testsuite (`test/normalize.test.js`) lädt die Dateien aus `content/` (über
+`tools/load-content.js`) und prüft die reine Normalisierungslogik. Die Verarbeitung im
+Browser (`content/dom.js`) deckt sie nicht ab. Auf GitHub laufen die Tests bei jedem Push.
 
 Die Versionsnummer steht nur in `manifest.json` (Popup und Content-Script lesen sie von
 dort) und in `package.json`; ein Test prüft, dass beide übereinstimmen.
@@ -233,8 +235,16 @@ und Chromium (Chrome, Edge) hängen als Artefakt am Workflow-Lauf.
 manifest.json      WebExtension-Manifest (MV3, Firefox und Chromium)
 browser-compat.js  Browser-API-Namespace für Chromium
 service-worker.js  Chromium-Hintergrundskript-Einstiegspunkt
-nogender.js        Content-Script – die gesamte Ersetzungslogik
-person-words.js    Personenwörter aus dem Wiktionary (erzeugt)
+content/           Content-Scripts – die gesamte Ersetzungslogik
+  nogender.js      Einstieg: Einstellungen laden, starten, auf Änderungen reagieren
+  settings.js      Einstellungen, Seitenadresse, Debug-Ausgabe
+  person-words.js  Personenwörter aus dem Wiktionary (erzeugt)
+  lexicon.js       kuratierte Wörterbücher (LEXICON …)
+  forms.js         Plural, Singular, Kasus, Komposita, Partizipien
+  patterns.js      Erkennungsmuster
+  doublets.js      Doppelnennungen
+  normalize.js     Umwandlung eines Textes
+  dom.js           Verarbeitung der Seite, Observer
 background.js      Hintergrundskript – graut das Toolbar-Icon aus, wenn inaktiv
 popup.html/.js     Bedienoberfläche (Ein/Aus, Ausschlussliste, Debug)
 test/              Testsuite (Node-Test-Runner)
@@ -256,7 +266,7 @@ CHANGELOG.md       Versionshistorie
 
 Beiträge sind willkommen. Für den Einstieg eignen sich besonders:
 
-- **Lexikon erweitern**: weitere Personenbezeichnungen in `LEXICON` ergänzen. Wichtig:
+- **Lexikon erweitern**: weitere Personenbezeichnungen in `LEXICON` (`content/lexicon.js`) ergänzen. Wichtig:
   Schlüssel ist immer der **gegenderte Stamm** (ohne End-`e`), z. B. `kolleg` für
   „Kollege"/„Kolleg:innen", nicht `kollege`. Optional: `m` für das Maskulinum, wenn
   `sg` feminin ist (`ärzt`: `sg:"Ärztin"`, `m:"Arzt"`), und `exact: true`, wenn der

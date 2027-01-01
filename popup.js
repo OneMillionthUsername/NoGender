@@ -26,16 +26,22 @@ function showToast(msg, type = "ok", duration = 2500) {
 }
 
 // ── Domain-Hilfsfunktionen ────────────────────────────────────
+// Hostname wie in `location.hostname`: ohne Protokoll, Port und Pfad, Umlaute umgewandelt.
+// "" = keine gültige Adresse.
 function cleanDomain(raw) {
-  return raw.trim()
-    .replace(/^https?:\/\//, "")
-    .replace(/^www\./, "")
-    .replace(/\/.*$/, "")
-    .toLowerCase();
+  const text = raw.trim();
+  try {
+    return new URL(/^[a-z][a-z\d+.-]*:\/\//i.test(text) ? text : "http://" + text)
+      .hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
 }
 
+// Namen ohne Punkt sind meist Tippfehler – außer "localhost" und der offenen Seite (Intranet).
 function isValidDomain(d) {
-  return d.length > 2 && d.includes(".") && !/\s/.test(d);
+  if (d.includes("%")) return false;   // Leer- und Sonderzeichen, von URL() umgeschrieben
+  return d.includes(".") || d === "localhost" || /^\[.+\]$/.test(d) || (!!d && d === tabHost);
 }
 
 // ── Storage ───────────────────────────────────────────────────
@@ -155,13 +161,13 @@ function updateCurrentHint() {
 
 // ── Aktionen ──────────────────────────────────────────────────
 function addDomain(raw) {
-  const d = cleanDomain(raw);
-  if (!d) {
+  if (!raw.trim()) {
     showToast("Bitte eine Domain eingeben.", "err");
     return;
   }
+  const d = cleanDomain(raw);
   if (!isValidDomain(d)) {
-    showToast("Ungültige Domain: " + d, "err");
+    showToast("Ungültige Domain: " + raw.trim(), "err");
     return;
   }
   if (cfg.blockedDomains.includes(d)) {

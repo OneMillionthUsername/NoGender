@@ -74,28 +74,14 @@
     const doubletsChanged    = (newCfg.doublets !== false) !== settings.doublets;
     settings.participles = newCfg.participles !== false;
     settings.doublets    = newCfg.doublets !== false;
-    const willBeActive = newCfg.enabled && !isBlockedDomain(newCfg);
+    const willBeActive = !!newCfg.enabled && !isBlockedDomain(newCfg);
 
-    // Einschalten braucht keinen Reload – die Seite wird direkt verarbeitet.
-    if (willBeActive && !isActive()) {
-      start();
-      reportStatus();
-      return;
-    }
-    // Ausschalten: sofort nichts mehr verändern. Nur SICHTBARE Seiten neu laden, damit
-    // der Originaltext zurückkehrt. Hintergrund-Tabs werden nicht ungefragt neu geladen
-    // (sie könnten ungespeicherte Eingaben enthalten); dort gilt das beim nächsten Laden.
-    if (!willBeActive && isActive()) {
-      stop();
-      reportStatus();
-      if (!document.hidden) location.reload();
-      return;
-    }
-    // Umschalten des Partizip- oder Doppelnennungs-Features: sichtbare Seite neu (bzw. im
-    // Original) rendern.
-    if ((participlesChanged || doubletsChanged) && isActive() && !document.hidden) {
-      location.reload();
-    }
+    // Alles wirkt ohne Neuladen, sonst gingen Eingaben in Formularen verloren: stop() stellt
+    // den Originaltext wieder her, start() verarbeitet die Seite (neu).
+    const wasActive = isActive();
+    if (wasActive && (!willBeActive || participlesChanged || doubletsChanged)) stop();
+    if (willBeActive) start();
+    if (wasActive !== willBeActive) reportStatus();
   });
 
   // Konfiguration laden, dann starten

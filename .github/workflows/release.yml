@@ -51,7 +51,7 @@ jobs:
             exit 1
           fi
 
-      - run: npm install --no-package-lock --ignore-scripts --no-audit --no-fund
+      - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm test
       - run: npm run lint
       - run: npm run lint:ext
@@ -79,7 +79,7 @@ jobs:
         with:
           node-version: 22
 
-      - run: npm install --no-package-lock --ignore-scripts --no-audit --no-fund
+      - run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: Metadaten für AMO erzeugen
         run: |

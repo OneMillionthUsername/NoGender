@@ -2,6 +2,9 @@
 // Wendet die Umwandlung auf die Seite an und beobachtet nachgeladene Inhalte.
 //
 //   start / stop             Schaltet die Verarbeitung ein bzw. aus.
+//   replaceIn /              Ersetzt einen Text und merkt sich das Original, damit es beim
+//     restoreOriginals         Ausschalten zurückkehrt.
+//   isContested              Schleifenschutz gegen Seiten, die ihren Text zurücksetzen.
 //   init                     Verarbeitet die Seite und startet die Observer.
 //
 // ── DOM-VERARBEITUNG ───────────────────────────────────────────────────────
@@ -80,7 +83,48 @@
   // DOM-VERARBEITUNG
   // ─────────────────────────────────────────────────────────────
 
-  const processed = new WeakSet();
+  let processed = new WeakSet();
+
+  // Merkt sich je Knoten den Originaltext, damit stop() ihn ohne Neuladen zurückholen kann –
+  // beim Neuladen gingen Eingaben in Formularen verloren. `slot` ist "#text" (Textknoten),
+  // "#content" (Inhalt von <title>/<script>) oder ein Attributname.
+  const originals = new WeakMap();   // Knoten → Map(slot → { original, replaced })
+
+  function readSlot(node, slot) {
+    return slot === "#text" ? node.nodeValue
+      : slot === "#content" ? node.textContent
+      : node.getAttribute(slot);
+  }
+
+  function writeSlot(node, slot, value) {
+    if (slot === "#text") node.nodeValue = value;
+    else if (slot === "#content") node.textContent = value;
+    else node.setAttribute(slot, value);
+  }
+
+  function replaceIn(node, slot, replaced) {
+    const current = readSlot(node, slot);
+    if (!originals.has(node)) originals.set(node, new Map());
+    const slots = originals.get(node);
+    const earlier = slots.get(slot);
+    // In zwei Schritten ersetzt: Es zählt der Text vor dem ersten.
+    const original = earlier?.replaced === current ? earlier.original : current;
+    slots.set(slot, { original, replaced });
+    writeSlot(node, slot, replaced);
+  }
+
+  // Was die Seite seit dem Ersetzen selbst geändert hat, bleibt stehen.
+  function restoreOriginals(root) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+    for (let node = root; node; node = walker.nextNode()) {
+      originals.get(node)?.forEach(({ original, replaced }, slot) => {
+        if (readSlot(node, slot) === replaced) writeSlot(node, slot, original);
+      });
+      originals.delete(node);
+      const shadow = node.nodeType === Node.ELEMENT_NODE && shadowRootOf(node);
+      if (shadow) restoreOriginals(shadow);
+    }
+  }
 
   // Schleifenschutz: Manche Seiten setzen ihren Text sofort zurück, sobald er sich ändert.
   // Ohne Bremse ersetzen beide Seiten endlos im Wechsel. Wird derselbe Ausgangstext in mehr
@@ -169,7 +213,7 @@
       const replaced = normalizeGenderedText(original);
       if (replaced !== original) {
         if (isContested(original, processTextNode, node)) return;
-        node.nodeValue = replaced;
+        replaceIn(node, "#text", replaced);
         if (settings.debug) {
           debug("✓", JSON.stringify(original.trim()), "→", JSON.stringify(replaced.trim()));
         }
@@ -237,8 +281,8 @@
           const replaced = normalizeGenderedText(combined);
           if (replaced !== combined) {
             if (isContested(combined, normalizeSplitMarkersInElement, element)) return;
-            cur.node.nodeValue = replaced;
-            markerNodes.forEach(n => { n.nodeValue = ""; });
+            replaceIn(cur.node, "#text", replaced);
+            markerNodes.forEach(n => replaceIn(n, "#text", ""));
           }
           break;
         }
@@ -281,7 +325,7 @@
       if (!orig?.trim()) continue;
       const repl = normalizeGenderedText(orig);
       if (repl !== orig && !isContested(orig, normalizeElementAttributes, element)) {
-        element.setAttribute(attr, repl);
+        replaceIn(element, attr, repl);
       }
     }
   }
@@ -293,9 +337,11 @@
   }
 
   function normalizeDocumentTitle(doc = document) {
-    if (typeof doc?.title !== "string") return;
-    const r = normalizeGenderedText(doc.title);
-    if (r !== doc.title && !isContested(doc.title, normalizeDocumentTitle, doc)) doc.title = r;
+    const title = doc?.head?.querySelector("title");
+    if (!title) return;
+    const orig = title.textContent;
+    const r = normalizeGenderedText(orig);
+    if (r !== orig && !isContested(orig, normalizeDocumentTitle, doc)) replaceIn(title, "#content", r);
   }
 
   function normalizeMetaTags(doc = document) {
@@ -303,7 +349,7 @@
       const orig = meta.getAttribute("content");
       if (!orig) return;
       const r = normalizeGenderedText(orig);
-      if (r !== orig && !isContested(orig, normalizeMetaTags, doc)) meta.setAttribute("content", r);
+      if (r !== orig && !isContested(orig, normalizeMetaTags, doc)) replaceIn(meta, "content", r);
     });
   }
 
@@ -336,7 +382,7 @@
         const state = { changed: false };
         const value = normalizeJsonLdValue(JSON.parse(orig), undefined, state);
         if (state.changed && !isContested(orig, normalizeJsonLdScripts, root)) {
-          s.textContent = JSON.stringify(value);
+          replaceIn(s, "#content", JSON.stringify(value));
         }
       } catch {}
     });
@@ -349,7 +395,7 @@
         let n;
         while ((n = w.nextNode())) {
           const r = normalizeGenderedText(n.nodeValue || "");
-          if (r !== n.nodeValue && !isContested(n.nodeValue, processTextNode, n)) n.nodeValue = r;
+          if (r !== n.nodeValue && !isContested(n.nodeValue, processTextNode, n)) replaceIn(n, "#text", r);
         }
       });
     } catch {}
@@ -472,6 +518,7 @@
         for (const el of elems) {
           if (!active) break;
           await replaceGenderedLanguageInDOM(el);
+          if (!active) break;                    // inzwischen ausgeschaltet
           normalizeAllAttributes(el);
           normalizeSvgText(el);
           normalizeJsonLdScripts(el);
@@ -562,7 +609,9 @@
     init().catch(err => debug("Fehler bei der Verarbeitung:", err));
   }
 
+  // Schaltet ab und stellt den Originaltext wieder her.
   function stop() {
+    if (!active) return;
     active = false;
     observers.splice(0).forEach(o => o.disconnect());
     observedRoots = new WeakSet();
@@ -575,6 +624,8 @@
     clearTimeout(deferredTimer);
     deferredTimer = null;
     WAKE_EVENTS.forEach(type => window.removeEventListener(type, wakePendingCheck, WAKE_OPTIONS));
+    processed = new WeakSet();
+    if (document.documentElement) restoreOriginals(document.documentElement);
   }
 
   async function init() {
