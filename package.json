@@ -11,6 +11,7 @@
   },
   "scripts": {
     "test": "node --test",
+    "test:browser": "node --test e2e/browser.js",
     "lint": "eslint .",
     "lint:ext": "web-ext lint --source-dir=.",
     "start": "web-ext run --source-dir=.",
@@ -20,8 +21,16 @@
   },
   "webExt": {
     "ignoreFiles": [
-      "test", "tools", "web-ext-artifacts", "nogender.js.bak", "package.json", "package-lock.json",
-      "eslint.config.js", "README.md", "todo.txt"
+      "test",
+      "e2e",
+      "tools",
+      "web-ext-artifacts",
+      "nogender.js.bak",
+      "package.json",
+      "package-lock.json",
+      "eslint.config.js",
+      "README.md",
+      "todo.txt"
     ]
   },
   "engines": {
@@ -31,6 +40,7 @@
     "@eslint/js": "^9.0.0",
     "eslint": "^9.0.0",
     "globals": "^15.0.0",
+    "playwright": "1.63.0",
     "web-ext": "^8.0.0"
   }
 }

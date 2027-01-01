@@ -1,4 +1,4 @@
-# Prüft jede Änderung: Tests, ESLint und die Store-Prüfung von web-ext.
+# Prüft jede Änderung: Tests, ESLint, die Store-Prüfung von web-ext und Browser-Tests.
 name: Test
 
 on:
@@ -27,3 +27,19 @@ jobs:
       - run: npm test
       - run: npm run lint
       - run: npm run lint:ext
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx --no-install playwright install --with-deps chromium
+      - run: npm run test:browser

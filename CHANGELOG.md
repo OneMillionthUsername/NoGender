@@ -20,6 +20,7 @@ NoGender arbeitet jetzt vollständig lokal: Die Personenwörter aus dem Wiktiona
 - **Wortliste** wird mit `npm run build:words` aus dem offiziellen Datenabzug des Wiktionary erzeugt.
 - **Aufteilung**: Die Ersetzungslogik liegt jetzt nach Aufgaben getrennt in `content/`.
 - **Feste Versionen** der Entwicklungswerkzeuge (`package-lock.json`); Tests laufen bei jeder Änderung auf GitHub.
+- **Browser-Tests**: 9 Tests laden das Add-on in Chromium und prüfen es auf echten Seiten.
 - **Tests**: 9 neue Testfälle (131 insgesamt).
 
 ---

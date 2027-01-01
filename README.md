@@ -186,6 +186,8 @@ Voraussetzung: Node.js ≥ 18.
 ```bash
 npm install        # Dev-Abhängigkeiten (ESLint, web-ext)
 npm test           # Testsuite (Node-Test-Runner, ohne Netz/Browser)
+npx playwright install chromium   # einmalig: Browser für die Browser-Tests
+npm run test:browser   # Browser-Tests in Chromium
 npm run lint       # ESLint
 npm run lint:ext   # web-ext lint (Manifest-/Store-Prüfung)
 npm run build      # signierfertiges ZIP für Firefox unter web-ext-artifacts/
@@ -194,7 +196,8 @@ npm run build:chromium   # ZIP für Chrome Web Store und Edge Add-ons
 
 Die Testsuite (`test/normalize.test.js`) lädt die Dateien aus `content/` (über
 `tools/load-content.js`) und prüft die reine Normalisierungslogik. Die Verarbeitung im
-Browser (`content/dom.js`) deckt sie nicht ab. Auf GitHub laufen die Tests bei jedem Push.
+Browser (`content/dom.js`), das Umschalten und das Popup prüfen die Browser-Tests
+(`e2e/browser.js`) in Chromium. Auf GitHub laufen beide bei jedem Push.
 
 Die Versionsnummer steht nur in `manifest.json` (Popup und Content-Script lesen sie von
 dort) und in `package.json`; ein Test prüft, dass beide übereinstimmen.
@@ -248,6 +251,7 @@ content/           Content-Scripts – die gesamte Ersetzungslogik
 background.js      Hintergrundskript – graut das Toolbar-Icon aus, wenn inaktiv
 popup.html/.js     Bedienoberfläche (Ein/Aus, Ausschlussliste, Debug)
 test/              Testsuite (Node-Test-Runner)
+e2e/               Browser-Tests (Playwright, Chromium)
 tools/             Hilfsskripte für Personenwörter und Veröffentlichung
 icons/             Symbole
 _locales/de/       Name und Kurzbeschreibung für Browser und Stores

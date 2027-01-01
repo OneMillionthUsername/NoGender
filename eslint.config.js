@@ -35,6 +35,16 @@ module.exports = [
     },
   },
 
+  // Browser-Tests: Node, mit Funktionen, die in der Seite laufen.
+  {
+    files: ["e2e/**/*.js"],
+    languageOptions: {
+      ecmaVersion: 2023,
+      sourceType: "commonjs",
+      globals: { ...globals.node, ...globals.browser, chrome: "readonly" },
+    },
+  },
+
   {
     ignores: ["icons/", "**/*.zip", "web-ext-artifacts/"],
   },
