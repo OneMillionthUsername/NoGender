@@ -5,7 +5,7 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 
 const { parsePage, personLines, fileContent } = require("../tools/build-person-words.js");
-const { personEntry, normalizeGenderedText } = require("../nogender.js");
+const { personEntry, normalizeGenderedText } = require("../tools/load-content.js").loadContent();
 
 // Seitentext, wie ihn de.wiktionary liefert (gekürzt).
 const entry = (word, plural, extra = "", lang = "Deutsch") =>

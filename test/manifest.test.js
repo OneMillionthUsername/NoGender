@@ -14,7 +14,11 @@ test("Manifest unterstützt Firefox und Chromium-basierte Browser", () => {
   assert.equal(manifest.minimum_chrome_version, "121");
   assert.equal(manifest.browser_specific_settings.gecko.strict_min_version, "142.0");
   assert.equal(manifest.host_permissions, undefined);               // keine Netzanfragen
-  assert.deepEqual(manifest.content_scripts[0].js, ["browser-compat.js", "person-words.js", "nogender.js"]);
+  const scripts = manifest.content_scripts[0].js;
+  assert.equal(scripts[0], "browser-compat.js");
+  assert.equal(scripts.at(-1), "content/nogender.js");
+  // Jede Datei in content/ muss geladen werden, sonst fehlt ihr Teil im Browser.
+  assert.deepEqual(scripts.slice(1).sort(), fs.readdirSync(path.join(root, "content")).map(f => "content/" + f).sort());
   assert.deepEqual(manifest.action.default_popup, "popup.html");
   assert.ok(manifest.background.scripts.includes("background.js"));
   assert.equal(manifest.background.service_worker, "service-worker.js");

@@ -6,12 +6,11 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 
-const SCRIPT = require.resolve("../nogender.js");
+const { loadContent } = require("../tools/load-content.js");
 
 function loadFor(hostname) {
   globalThis.location = { hostname };
-  delete require.cache[SCRIPT];
-  try { return require(SCRIPT); } finally { delete globalThis.location; delete require.cache[SCRIPT]; }
+  try { return loadContent(); } finally { delete globalThis.location; }
 }
 
 const DOMAIN = loadFor("").SPACED_MARKER_DOMAINS[0];

@@ -12,7 +12,18 @@
   "content_scripts": [
     {
       "matches": ["<all_urls>"],
-      "js": ["browser-compat.js", "person-words.js", "nogender.js"],
+      "js": [
+        "browser-compat.js",
+        "content/settings.js",
+        "content/person-words.js",
+        "content/lexicon.js",
+        "content/forms.js",
+        "content/patterns.js",
+        "content/doublets.js",
+        "content/normalize.js",
+        "content/dom.js",
+        "content/nogender.js"
+      ],
       "run_at": "document_end",
       "all_frames": true,
       "match_about_blank": true

@@ -133,7 +133,7 @@ if (require.main === module) {
   readDump(process.stdin).then(pages => {
     const lines = personLines(pages);
     if (lines.length < 5000) throw new Error(`Nur ${lines.length} Wörter gefunden – Abzug unvollständig?`);
-    fs.writeFileSync(path.join(__dirname, "..", "person-words.js"), fileContent(lines));
+    fs.writeFileSync(path.join(__dirname, "..", "content", "person-words.js"), fileContent(lines));
     console.log(`${pages.size} Substantive gelesen, ${lines.length} Personenbezeichnungen geschrieben.`);
   }).catch(err => { console.error(err.message); process.exitCode = 1; });
 }
