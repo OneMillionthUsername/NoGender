@@ -227,10 +227,13 @@ Voraussetzung sind die Repository-Secrets `AMO_JWT_ISSUER` und `AMO_JWT_SECRET`
 `EDGE_CLIENT_ID`, `EDGE_API_KEY` und `EDGE_PRODUCT_ID` (Partner Center, Seite „Publish API“
 und Übersicht der Erweiterung; der Schlüssel läuft regelmäßig ab) und `CHROME_PUBLISHER_ID`,
 `CHROME_ITEM_ID` und `CHROME_SERVICE_ACCOUNT_KEY`
-([Dienstkonto](https://developer.chrome.com/docs/webstore/service-accounts)). Von Hand auf einem
-Branch gestartet, macht der Workflow einen Probelauf ohne Einreichung und prüft dabei den
-Zugang zum Chrome Web Store. Die Pakete für Firefox
+([Dienstkonto](https://developer.chrome.com/docs/webstore/service-accounts)). Die Pakete für Firefox
 und Chromium (Chrome, Edge) hängen als Artefakt am Workflow-Lauf.
+
+**Nur ein Store:** auf GitHub unter Actions → Release → „Run workflow“ den Branch `master`
+und den Store wählen. Die Vorgabe „Probelauf“ reicht nichts ein und prüft nur den Zugang zum
+Chrome Web Store. Ein Tag reicht immer bei allen Stores ein – für eine Version, die schon
+einzeln eingereicht wurde, deshalb die übrigen Stores ebenfalls einzeln starten.
 
 ### Projektstruktur
 

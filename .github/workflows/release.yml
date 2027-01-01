@@ -1,6 +1,7 @@
 # Reicht eine neue Version bei addons.mozilla.org (AMO), Microsoft Edge Add-ons und im
-# Chrome Web Store ein, sobald ein Tag wie v3.5.0 gepusht wird. Von Hand auf einem Branch
-# gestartet: Probelauf ohne Einreichung, nur der Zugang zum Chrome Web Store wird geprüft.
+# Chrome Web Store ein, sobald ein Tag wie v3.5.0 gepusht wird. Von Hand gestartet (Actions →
+# Release → Run workflow) reicht er nur beim gewählten Store ein, und nur von master aus.
+# Ohne Auswahl: Probelauf ohne Einreichung, nur der Zugang zum Chrome Web Store wird geprüft.
 # Scheitert ein Store, lässt sich nur dessen Job neu starten.
 #
 # Benötigte Secrets (Settings → Secrets and variables → Actions), erhältlich unter
@@ -21,6 +22,12 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      store:
+        description: Wo einreichen?
+        type: choice
+        default: Probelauf
+        options: [Probelauf, firefox, edge, chrome]
 
 permissions:
   contents: read
@@ -41,6 +48,12 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+
+      - name: Einzelne Stores nur von master aus beliefern
+        if: github.event_name == 'workflow_dispatch' && inputs.store != 'Probelauf' && github.ref != 'refs/heads/master'
+        run: |
+          echo "::error::Einreichen von Hand geht nur vom Branch master"
+          exit 1
 
       - name: Tag mit Manifest-Version vergleichen
         if: github.ref_type == 'tag'
@@ -67,7 +80,7 @@ jobs:
 
   firefox:
     needs: build
-    if: github.ref_type == 'tag'
+    if: github.event_name == 'push' || inputs.store == 'firefox'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -110,7 +123,7 @@ jobs:
 
   edge:
     needs: build
-    if: github.ref_type == 'tag'
+    if: github.event_name == 'push' || inputs.store == 'edge'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -137,6 +150,7 @@ jobs:
 
   chrome:
     needs: build
+    if: github.event_name == 'push' || inputs.store == 'chrome' || inputs.store == 'Probelauf'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -159,8 +173,9 @@ jobs:
           CHROME_PUBLISHER_ID: ${{ secrets.CHROME_PUBLISHER_ID }}
           CHROME_ITEM_ID: ${{ secrets.CHROME_ITEM_ID }}
           CHROME_SERVICE_ACCOUNT_KEY: ${{ secrets.CHROME_SERVICE_ACCOUNT_KEY }}
+          PROBELAUF: ${{ github.event_name == 'workflow_dispatch' && inputs.store == 'Probelauf' }}
         run: |
-          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+          if [ "$PROBELAUF" != "true" ]; then
             node tools/publish-chrome.js pakete/nogender-chromium-*.zip
           else
             node tools/publish-chrome.js --check
