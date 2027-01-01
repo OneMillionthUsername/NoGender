@@ -18,22 +18,14 @@
 //   start / stop       Schaltet die Verarbeitung ein bzw. trennt alle Observer.
 //   init               Verarbeitet die Seite und startet die Observer.
 //
-// ── WIKTIONARY (Nachschlagewerk für seltene Wörter) ────────────────────────
-//   fetchWiktionaryForms   Lädt Beugungsformen eines Worts von de.wiktionary.org
-//                          (gedrosselt, ohne Cookies und Referer).
-//   parseWiktionaryFlexion Extrahiert Singular/Plural und das Personen-Signal aus dem Wikitext.
-//   loadWiktFromStore /    Cache in browser.storage.local (ein Schlüssel je Wort, 30 Tage);
-//     saveWiktLater          für Webseiten unsichtbar, über Tabs und Sitzungen hinweg gültig.
-//   getWikt                Liest aus dem Cache (ohne Netzwerkzugriff).
-//   collectLookupStems /   Sammelt Stämme, die sich nicht lokal auflösen lassen, und lädt
-//     prefetchLookups        sie gebündelt vor der Verarbeitung eines Textblocks.
-//
 // ── WÖRTERBUCH & FORMEN (Auflösung in natürliche Formen) ───────────────────
 //   LEXICON            Kuratierte, autoritative Liste häufiger/unregelmäßiger Personenwörter.
+//   personEntry        Schlägt in person-words.js nach: Personenbezeichnungen aus dem
+//                      Wiktionary, als Datei mitgeliefert (kein Netzzugriff).
 //   PSEUDO_FEM         Kuratierte Pseudo-Feminina ("Menschin", "Mitgliedin") → echtes Grundwort.
 //   PARTICIPLE         Kuratierte Partizip-Substantive ("Studierende") → echtes Nomen (Allowlist).
 //   resolveParticiple  Bestimmt Numerus/Genus aus Determinativ + Endung (konservativ, nur Nominativ-Sg.).
-//   resolveForm        Wählt die Form: erst LEXICON, dann Wiktionary, dann regelbasiert.
+//   resolveForm        Wählt die Form: erst LEXICON, dann person-words.js, dann regelbasiert.
 //   toPlural /         Regelbasierte Plural-/Singularbildung als Fallback.
 //     toSingular
 //   toDativPlural      Bildet den Dativ Plural ("Lehrer" → "Lehrern").
@@ -117,14 +109,12 @@
     blockedDomains: [],
     participles: true,   // Partizip-Substantive (Studierende → Studenten) zurückbauen
     doublets: true,      // Doppelnennungen (Bürgerinnen und Bürger → Bürger) kürzen
-    wiktionary: true,    // unbekannte Wörter bei de.wiktionary.org nachschlagen
   };
 
   let debugEnabled       = false;
   let active             = false;  // verarbeitet dieses Dokument gerade Text?
   let participlesEnabled = true;   // aus cfg.participles gesetzt; steuert den Partizip-Pass
   let doubletsEnabled    = true;   // aus cfg.doublets gesetzt; steuert das Kürzen von Doppelnennungen
-  let wiktionaryEnabled  = true;   // aus cfg.wiktionary gesetzt; steuert den Online-Lookup
 
   // Browser-APIs nur im Extension-Kontext ansprechen. Unter Node (Tests) fehlt
   // `browser`; die reinen Funktionen werden dann am Dateiende exportiert.
@@ -205,7 +195,6 @@
 
       if (!changes.nogender_config) return;
       const newCfg = { ...DEFAULT_CONFIG, ...(changes.nogender_config.newValue ?? {}) };
-      wiktionaryEnabled = newCfg.wiktionary !== false;   // wirkt sofort, ohne Reload
       const participlesChanged = (newCfg.participles !== false) !== participlesEnabled;
       const doubletsChanged    = (newCfg.doublets !== false) !== doubletsEnabled;
       participlesEnabled = newCfg.participles !== false;
@@ -239,7 +228,6 @@
       const cfg = { ...DEFAULT_CONFIG, ...(result.nogender_config ?? {}) };
       participlesEnabled = cfg.participles !== false;
       doubletsEnabled    = cfg.doublets !== false;
-      wiktionaryEnabled  = cfg.wiktionary !== false;
 
       if (!cfg.enabled || isBlockedDomain(cfg)) {
         if (IS_TOP_FRAME) debug("Deaktiviert oder geblockt:", location.hostname);
@@ -257,148 +245,54 @@
   }
 
   // ─────────────────────────────────────────────────────────────
-  // 1. WIKTIONARY-LOOKUP & CACHE
+  // 1. PERSONENWÖRTER (person-words.js)
   // ─────────────────────────────────────────────────────────────
 
-  // Zwei Cache-Ebenen: `wiktCache` im Speicher (pro Seite) und browser.storage.local
-  // mit einem Schlüssel je Wort. Einzelne Schlüssel statt einer großen Map, weil
-  // storage.onChanged jede Änderung an alle Tabs verteilt – so bleibt das billig.
-  const WIKT_PREFIX      = "nogender_wikt:";
-  const WIKT_TTL_MS      = 30 * 24 * 60 * 60 * 1000;
-  const WIKT_PARALLEL    = 2;           // API-Etikette: nur wenige gleichzeitige Anfragen
-  const WIKT_COOLDOWN_MS = 60 * 1000;   // Pause nach Drosselung (HTTP 429) oder Serverfehler
+  // Unter Node (Tests) gibt es kein Manifest, das die Datei vorher lädt.
+  if (!globalThis.NOGENDER_PERSON_WORDS && typeof require === "function") require("./person-words.js");
+  const PERSON_WORDS = globalThis.NOGENDER_PERSON_WORDS ?? "";
 
-  const wiktCache    = new Map();   // Stamm (klein) → Formen | null (= definitiv unbekannt)
-  const wiktInFlight = new Map();   // dedupliziert parallele Anfragen für dasselbe Wort
-  const wiktQueue    = [];
-  const wiktUnsaved  = {};
-  let wiktRunning     = 0;
-  let wiktPausedUntil = 0;
-  let wiktSaveTimer   = null;
-
-  function flushWiktSaves() {
-    if (wiktSaveTimer) { clearTimeout(wiktSaveTimer); wiktSaveTimer = null; }
-    const batch = { ...wiktUnsaved };
-    for (const k in wiktUnsaved) delete wiktUnsaved[k];
-    if (Object.keys(batch).length) browser.storage.local.set(batch).catch(() => {});
-  }
-
-  // Neue Einträge gebündelt schreiben (ein storage-Aufruf pro Sekunde statt pro Wort).
-  function saveWiktLater(key, forms) {
-    if (!HAS_BROWSER) return;
-    wiktUnsaved[WIKT_PREFIX + key] = { f: forms, t: Date.now() };
-    if (!wiktSaveTimer) wiktSaveTimer = setTimeout(flushWiktSaves, 1000);
-  }
-  if (HAS_BROWSER && typeof window !== "undefined") {
-    window.addEventListener("pagehide", flushWiktSaves, { capture: true });
-  }
-
-  async function loadWiktFromStore(keys) {
-    const missing = keys.filter(k => !wiktCache.has(k));
-    if (!HAS_BROWSER || !missing.length) return;
-    try {
-      const stored = await browser.storage.local.get(missing.map(k => WIKT_PREFIX + k));
-      const now = Date.now();
-      for (const k of missing) {
-        const entry = stored[WIKT_PREFIX + k];
-        if (entry && now - entry.t < WIKT_TTL_MS && !wiktCache.has(k)) {
-          wiktCache.set(k, entry.f ?? null);
-        }
-      }
-    } catch {}
-  }
-
-  // Einfache Warteschlange: höchstens WIKT_PARALLEL Anfragen gleichzeitig.
-  function withWiktSlot(task) {
-    return new Promise((resolve, reject) => {
-      const run = () => {
-        wiktRunning++;
-        task().then(resolve, reject).finally(() => {
-          wiktRunning--;
-          const next = wiktQueue.shift();
-          if (next) next();
-        });
-      };
-      if (wiktRunning < WIKT_PARALLEL) run(); else wiktQueue.push(run);
-    });
-  }
-
-  async function fetchWiktionaryForms(lemma) {
-    const key = lemma.toLowerCase();
-    if (wiktCache.has(key)) return wiktCache.get(key);
-    if (wiktInFlight.has(key)) return wiktInFlight.get(key);
-
-    const promise = withWiktSlot(async () => {
-      if (wiktCache.has(key)) return wiktCache.get(key);   // während des Wartens geladen
-      // Gedrosselt oder offline: jetzt nicht fragen und NICHT als "unbekannt" merken –
-      // ein späterer Textknoten versucht es nach der Pause erneut.
-      if (Date.now() < wiktPausedUntil) return null;
-      try {
-        const data = await browser.runtime.sendMessage({
-          type: "nogender_wiktionary_lookup",
-          lemma: key,
-        });
-        if (!data) {
-          wiktPausedUntil = Date.now() + WIKT_COOLDOWN_MS;
-          return null;
-        }
-        if (data.failed) throw new Error("Wiktionary nicht erreichbar");
-        const page = data?.query?.pages?.[0];
-        const forms = !page || page.missing || page.invalid
-          ? null
-          : parseWiktionaryFlexion(page.revisions?.[0]?.slots?.main?.content ?? "");
-        wiktCache.set(key, forms);
-        saveWiktLater(key, forms);
-        return forms;
-      } catch {
-        wiktPausedUntil = Date.now() + WIKT_COOLDOWN_MS / 4;   // Netzfehler/Timeout
-        return null;
-      }
-    }).finally(() => wiktInFlight.delete(key));
-
-    wiktInFlight.set(key, promise);
-    return promise;
-  }
-
-  // de.wiktionary gliedert nach "== Wort ({{Sprache|Deutsch}}) ==", ein Abschnitt je
-  // Eintrag. Eine Seite kann mehrere deutsche Einträge haben ("Leiter" m = Person,
-  // "Leiter" f = Steiggerät mit Plural "Leitern"). Bevorzugt wird der Eintrag mit
-  // "Weibliche Wortformen" – das Signal, dass es eine Personenbezeichnung ist.
-  function parseWiktionaryFlexion(wikitext) {
-    const sections = wikitext
-      .split(/^(?===[^=])/m)
-      .filter(s => /^==[^=\n]*\{\{Sprache\|Deutsch\}\}/.test(s));
-    let fallback = null;
-    for (const section of sections) {
-      const forms = parseFlexionSection(section);
-      if (forms?.person) return forms;
-      fallback ??= forms;
+  // Die Zeile, in der `field` (samt Trennzeichen davor) als ganzes Feld steht, oder null.
+  // Gesucht wird direkt im Text: Das Skript läuft in jedem Frame, eine Map mit allen
+  // Wörtern würde dort jedes Mal aufgebaut, obwohl meist nur wenige gebraucht werden.
+  function findPersonLine(field) {
+    for (let i = PERSON_WORDS.indexOf(field); i >= 0; i = PERSON_WORDS.indexOf(field, i + 1)) {
+      if (!"\n;!".includes(PERSON_WORDS[i + field.length])) continue;
+      const start = field[0] === "\n" ? i + 1 : PERSON_WORDS.lastIndexOf("\n", i) + 1;
+      return PERSON_WORDS.slice(start, PERSON_WORDS.indexOf("\n", start));
     }
-    return fallback;
+    return null;
   }
 
-  function parseFlexionSection(section) {
-    const tmpl = section.match(/\{\{Deutsch Substantiv Übersicht([\s\S]*?)\}\}/i);
-    if (!tmpl) return null;
-    const get = key => {
-      const r = new RegExp("\\|\\s*" + key + "\\s*(?:1|\\*)?\\s*=\\s*([^|\\}\\n]+)", "i");
-      const m = tmpl[1].match(r);
-      if (!m) return null;
-      const value = m[1].trim()
-        .replace(/\[\[(?:[^\]|]+\|)?([^\]]+)\]\]/g, "$1")
-        .replace(/'{2,}/g, "")
-        .trim();
-      // "—" (kein Plural/Singular) und Wikisyntax-Reste sind keine verwendbare Form.
-      return /^\p{L}[\p{L}-]*$/u.test(value) ? value : null;
-    };
-    const sg = get("Nominativ Singular");
-    const pl = get("Nominativ Plural");
-    if (!sg && !pl) return null;
-    return {
-      sg: { nom: sg },
-      pl: { nom: pl },
-      person: /\{\{Weibliche Wortformen\}\}/.test(section),
-    };
+  const personEntries = new Map();   // bereits nachgeschlagene Stämme → Eintrag | null
+
+  // Eintrag zum gegenderten Stamm, aufgebaut wie im LEXICON (`sg`, `pl`, `m`). Der Stamm ist
+  // das Maskulinum ("Bischof:innen") oder das Femininum ohne "-in" ("Bischöf:innen").
+  // `ambiguous`: Der Stamm ist auch ein anderes Wort ("Zauber") und belegt keine Person.
+  function personEntry(stem) {
+    const lower = stem.toLowerCase();
+    if (!personEntries.has(lower)) personEntries.set(lower, readPersonEntry(lower));
+    return personEntries.get(lower);
+  }
+
+  function readPersonEntry(lower) {
+    const word = lower[0].toUpperCase() + lower.slice(1);
+    const line = findPersonLine("\n" + word) ?? findPersonLine(";" + word + "in");
+    if (!line) return null;
+    const [masc, plural = "", ...feminine] = line.split(";");
+    const pl = !plural ? masc : plural[0] === "-" ? masc + plural.slice(1) : plural;
+    const ambiguous = masc !== word && feminine.includes(word + "in!");
+    // Umlaut-Stämme lösen wie im LEXICON zum Femininum auf ("Bischöf:in" → "Bischöfin").
+    return masc.startsWith(word)
+      ? { sg: masc, pl, ambiguous }
+      : { sg: word + "in", m: masc, pl, ambiguous };
+  }
+
+  function isPersonWord(stem) {
+    const lower = stem.toLowerCase();
+    if (LEXICON.has(lower)) return true;
+    const entry = personEntry(lower);
+    return !!entry && !entry.ambiguous;
   }
 
   // ─────────────────────────────────────────────────────────────
@@ -424,6 +318,7 @@
     ["koch",            { sg:"Koch",               pl:"Köche"              }],
     // -e/-en-Plurale (Stamm ≠ Singular oder irregulärer Plural)
     ["bauer",           { sg:"Bauer",              pl:"Bauern"             }],
+    ["milchbauer",      { sg:"Milchbauer",         pl:"Milchbauern"        }],   // in person-words.js falsch
     ["nachbar",         { sg:"Nachbar",            pl:"Nachbarn"           }],
     ["kolleg",          { sg:"Kollege",            pl:"Kollegen"           }],
     ["sklav",           { sg:"Sklave",             pl:"Sklaven"            }],
@@ -477,8 +372,7 @@
     ["jurist",          { sg:"Jurist",             pl:"Juristen"           }],
     ["polizist",        { sg:"Polizist",           pl:"Polizisten"         }],
     ["spezialist",      { sg:"Spezialist",         pl:"Spezialisten"       }],
-    // -eur/-eure (den Plural kann toPlural; die Einträge sichern die Personen-Erkennung,
-    // Wiktionary führt z. B. bei "Akteur" keine weiblichen Wortformen)
+    // -eur/-eure (den Plural kann toPlural; die Einträge sichern die Personen-Erkennung)
     ["ingenieur",       { sg:"Ingenieur",          pl:"Ingenieure"         }],
     ["redakteur",       { sg:"Redakteur",          pl:"Redakteure"         }],
     ["friseur",         { sg:"Friseur",            pl:"Friseure"           }],
@@ -623,25 +517,13 @@
   // 4. FORMEN-AUFLÖSUNG
   // ─────────────────────────────────────────────────────────────
 
-  function resolveForm(stem, isPlural, wiktForms, masc = false) {
-    const lower = stem.toLowerCase();
-
-    // Das kuratierte LEXICON ist autoritativ und hat Vorrang vor Wiktionary:
-    // Manche Gender-Stämme fallen mit einem anderen echten Wort zusammen (z. B.
-    // "Kolleg" = das Kolleg), dessen Wiktionary-Formen sonst fälschlich gewönnen.
-    const entry = LEXICON.get(lower);
+  function resolveForm(stem, isPlural, masc = false) {
+    // Das kuratierte LEXICON ist maßgeblich und hat Vorrang vor person-words.js.
+    const entry = LEXICON.get(stem.toLowerCase()) ?? personEntry(stem);
     if (entry) {
       const form = isPlural ? entry.pl : (masc && entry.m) || entry.sg;
       return preserveCase(stem, form);
     }
-
-    if (wiktForms) {
-      const form = isPlural
-        ? (wiktForms.pl?.nom ?? wiktForms.sg?.nom)
-        : wiktForms.sg?.nom;
-      if (form) return preserveCase(stem, form);
-    }
-
     // Regelbasierter Fallback
     return isPlural ? toPlural(stem) : toSingular(stem);
   }
@@ -669,7 +551,7 @@
 
   // Dativ Plural: regelhaft ein -n an den Nominativ Plural, außer er endet schon
   // auf -n oder -s ("Lehrer"→"Lehrern", "Förderer"→"Förderern", "Frauen"→"Frauen",
-  // "Autos"→"Autos"). Kein Wiktionary nötig.
+  // "Autos"→"Autos").
   function toDativPlural(nominativPlural) {
     return /[ns]$/i.test(nominativPlural) ? nominativPlural : nominativPlural + "n";
   }
@@ -918,14 +800,11 @@
     return null;
   }
 
-  // Personenbezeichnung? Belege: LEXICON, ein LEXICON-Stamm als Kompositum-Kopf oder
-  // Wiktionary mit "Weibliche Wortformen". Dass Wiktionary das Wort nur als Substantiv
-  // kennt, genügt NICHT – sonst gälten "Termin", "Farbe" oder "Check" als Person.
+  // Personenbezeichnung? Belege: LEXICON, person-words.js oder ein LEXICON-Stamm als
+  // Kompositum-Kopf. Ein beliebiges Substantiv genügt NICHT – sonst gälten "Termin",
+  // "Farbe" oder "Check" als Person.
   function isLikelyPersonStem(stem) {
-    const lower = stem.toLowerCase();
-    if (LEXICON.has(lower)) return true;
-    if (splitCompound(stem)) return true;
-    return getWikt(stem)?.person === true;
+    return isPersonWord(stem) || !!splitCompound(stem);
   }
 
   // ─────────────────────────────────────────────────────────────
@@ -1100,17 +979,13 @@
   // 7. NORMALISIERUNG
   // ─────────────────────────────────────────────────────────────
 
-  function getWikt(stem) {
-    return wiktCache.get(stem.toLowerCase()) ?? null;
-  }
-
   function replaceStem(stem, isPlural, masc = false) {
     const lower = stem.toLowerCase();
     if (FALSE_POSITIVES.has(lower)) return stem;
-    // Ein exakter LEXICON-Treffer geht vor die Zerlegung ("Mitarbeiter", nicht "Mit" + "arbeiter").
-    const compound = LEXICON.has(lower) ? null : splitCompound(stem);
+    // Ein exakter Treffer geht vor die Zerlegung ("Mitarbeiter", nicht "Mit" + "arbeiter").
+    const compound = LEXICON.has(lower) || personEntry(lower) ? null : splitCompound(stem);
     if (compound) {
-      const resolved = resolveForm(compound.stem, isPlural, getWikt(compound.stem), masc);
+      const resolved = resolveForm(compound.stem, isPlural, masc);
       // Der Stamm steht als zweiter Kompositateil mitten im Wort und muss
       // kleingeschrieben werden – sonst entstünde "BeNutzer", "SozialArbeiter".
       // Nur in durchgängig großgeschriebenen Wörtern bleibt er groß ("SOZIALARBEITER").
@@ -1121,7 +996,7 @@
         : resolved[0].toLowerCase() + resolved.slice(1);
       return compound.prefix + joined;
     }
-    return resolveForm(stem, isPlural, getWikt(stem), masc);
+    return resolveForm(stem, isPlural, masc);
   }
 
   // Bewertet eine Marker-Form anhand von Marker, Leerraum am Marker (`gap`) und Endung:
@@ -1188,8 +1063,7 @@
   // wenn der Kontext nachweislich gendert (`gendering`). Sonst könnte es ein Gerät sein:
   // "Lautsprecher" endet auf das eigenständige Wort "sprecher".
   function isKnownPerson(stem, gendering) {
-    const lower = stem.toLowerCase();
-    if (LEXICON.has(lower) || getWikt(stem)?.person === true) return true;
+    if (isPersonWord(stem)) return true;
     const compound = splitCompound(stem);
     return !!compound && (gendering || isBoundStem(compound.stem));
   }
@@ -1343,58 +1217,8 @@
     return out;
   }
 
-  // Endungen, bei denen die Regeln Singular und Plural sicher treffen. Für eindeutige
-  // ("trusted") Formen mit solchen Stämmen lohnt kein Lookup ("Mieter:innen" → "Mieter").
-  const RULE_SAFE = /(?:er|ern|el|ist|ent|ant|at|et|ot|ut|or|eur|ier|ar|är|ling|graf|graph|soph|nom|arch|log|gog)$/i;
-
-  // Sammelt die Stämme eines Textes, für die ein Wiktionary-Lookup etwas bringt: Stämme,
-  // die weder LEXICON noch Kompositum-Zerlegung kennen und die entweder eine unsichere
-  // Endung haben oder eine Personen-Prüfung brauchen (Binnen-I, Leerzeichen, Kompositum).
-  // Strukturell ausgeschlossene Treffer ("Termin: in Kürze") lösen keine Anfrage aus.
-  function collectLookupStems(text, into) {
-    const s = stripInvisibleInCandidates(text);
-    if (!hasGenderCandidate(s)) return into;
-    const confirmed = collectConfirmedStems(s, new Set());
-    // Ein Lookup liefert zweierlei: die Formen (wo die Regeln unsicher sind) und den
-    // Personenbeleg (für mehrdeutige Schreibweisen). Gefragt wird nur, wenn etwas fehlt.
-    // `evidence`: "trusted" (kein Beleg nötig), "person" oder "strict" (s. markerFormKind).
-    const consider = (stem, evidence) => {
-      const lower = stem.toLowerCase();
-      const inLexicon = LEXICON.has(lower);
-      const compound = !inLexicon && !!splitCompound(stem);
-      const formsKnown = inLexicon || compound || RULE_SAFE.test(lower);
-      const personKnown = evidence === "trusted" || inLexicon || isConfirmedStem(stem, confirmed) ||
-                          (evidence === "person" && compound) ||
-                          (evidence === "strict" && compound &&
-                           isKnownPerson(stem, isGenderingContext(confirmed)));
-      if (!formsKnown || !personKnown) into.add(lower);
-    };
-    const considerMarker = (m, marker, gap, suffix, singular) => {
-      const kind = markerFormKind(marker, gap, suffix, singular, s.slice(m.index + m[0].length));
-      if (kind !== "no") consider(m[1], kind);
-    };
-    for (const m of s.matchAll(reInnenCompound))   consider(m[1], "person");
-    for (const m of s.matchAll(reInnenWithMarker)) if (!/in$/i.test(m[1])) considerMarker(m, m[3], m[2] + m[4], m[5], false);
-    for (const m of s.matchAll(reInWithMarker))    considerMarker(m, m[3], m[2] + m[4], m[5], true);
-    for (const m of s.matchAll(reInnenParen))      considerMarker(m, "(", m[2], m[3], false);
-    for (const m of s.matchAll(reInParen))         considerMarker(m, "(", m[2], m[3], true);
-    for (const m of s.matchAll(reInSlashInnen))    consider(m[1], "trusted");
-    for (const m of s.matchAll(reBinnenIPlural))   consider(m[1], "person");
-    for (const m of s.matchAll(reBinnenISingular)) consider(m[1], "person");
-    return into;
-  }
-
-  // Lädt für eine Reihe von Texten alle benötigten Wörter – erst aus dem lokalen
-  // Cache, dann (gedrosselt) von Wiktionary. Danach laufen die Texte synchron durch.
-  async function prefetchLookups(texts) {
-    if (!HAS_BROWSER || !wiktionaryEnabled) return;
-    const stems = new Set();
-    for (const t of texts) if (t) collectLookupStems(t, stems);
-    if (!stems.size) return;
-    const keys = [...stems];
-    await loadWiktFromStore(keys);
-    await Promise.all(keys.filter(k => !wiktCache.has(k)).map(fetchWiktionaryForms));
-  }
+  // Typische Endungen von Personenbezeichnungen (Beleg für Doppelnennungen im Singular).
+  const PERSON_ENDING = /(?:er|ern|el|ist|ent|ant|at|et|ot|ut|or|eur|ier|ar|är|ling|graf|graph|soph|nom|arch|log|gog)$/i;
 
   // ─────────────────────────────────────────────────────────────
   // 8. DOPPELNENNUNGEN
@@ -1662,7 +1486,7 @@
       if (!distributive && !salutation && !listGoesOn) return false;
     }
     if (mods.length) return true;
-    if (!isLikelyPersonStem(fem.stem) && !RULE_SAFE.test(fem.stem) &&
+    if (!isLikelyPersonStem(fem.stem) && !PERSON_ENDING.test(fem.stem) &&
         !pageStems.has(fem.stem.toLowerCase())) return false;
     const lead = femFirst ? wordsBefore(text, iA, 1)[0]?.word : null;
     return !lead || !isGenderedLead(lead);
@@ -1885,17 +1709,13 @@
     while ((node = walker.nextNode())) collectPageStemsFrom(node.nodeValue);
   }
 
-  async function processBatch(nodes) {
+  function processBatch(nodes) {
     const todo = nodes.filter(n => n.isConnected && !processed.has(n) && acceptTextNode(n));
     if (!todo.length) return;
     const originals = todo.map(n => n.nodeValue);
     originals.forEach(collectPageStemsFrom);     // nachgeladene Inhalte ergänzen die Belege
-    await prefetchLookups(originals);
     todo.forEach((node, i) => {
       const original = originals[i];
-      // Seit dem Lookup geändert (z. B. React-Rerender)? Dann nicht mit veraltetem Text
-      // überschreiben – die Änderung erreicht uns ohnehin über den Observer.
-      if (!active || !node.isConnected || node.nodeValue !== original) return;
       const replaced = normalizeGenderedText(original);
       if (replaced !== original) {
         node.nodeValue = replaced;
@@ -1917,12 +1737,12 @@
       if (processed.has(node)) continue;
       batch.push(node);
       if (batch.length >= CHUNK) {
-        await processBatch(batch);
+        processBatch(batch);
         batch = [];
         await new Promise(r => setTimeout(r, 0));
       }
     }
-    if (batch.length) await processBatch(batch);
+    if (batch.length) processBatch(batch);
   }
 
   // ─────────────────────────────────────────────────────────────
@@ -2187,7 +2007,7 @@
       isFlushing = true;
 
       (async () => {
-        if (texts.length) await processBatch(texts);
+        if (texts.length) processBatch(texts);
         for (const el of elems) {
           if (!active) break;
           await replaceGenderedLanguageInDOM(el);
@@ -2319,13 +2139,11 @@
       PARTICIPLE,
       FALSE_POSITIVES,
       SPACED_MARKER_DOMAINS,
-      wiktCache,
+      personEntry,
       hasGenderCandidate,
       hasDoubletCandidate,
       applyPatterns,
       collapseDoublets,
-      collectLookupStems,
-      parseWiktionaryFlexion,
       preserveCase,
       toPlural,
       toSingular,

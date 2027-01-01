@@ -6,9 +6,8 @@ Formen auf Webseiten durch natürliches Deutsch ersetzt – z. B. `Ärzt:innen` 
 Natürliche Formen (`Ärztin`, `Lehrerinnen`, `meine Freundinnen`) bleiben unangetastet;
 nur wo dieselbe Gruppe zusätzlich im Maskulinum genannt wird, entfällt die Dopplung.
 
-Die Erweiterung arbeitet vollständig lokal. Die einzige optionale Netzanfrage ist ein
-Lookup auf [de.wiktionary.org](https://de.wiktionary.org), um seltene Pluralformen
-korrekt aufzulösen (siehe [Datenschutz](#datenschutz)).
+Die Erweiterung arbeitet vollständig lokal und stellt keine Netzanfragen (siehe
+[Datenschutz](#datenschutz)).
 
 ## Funktionsumfang
 
@@ -38,8 +37,8 @@ korrekt aufzulösen (siehe [Datenschutz](#datenschutz)).
 - **Indefinitpronomen**: `mensch`/`frau` (als Ersatz für „man") → `man`.
 - **Komposita**: `Bewegungsaktivist*innen` → `Bewegungsaktivisten`,
   `Lehrer*Innenzimmer` → `Lehrerzimmer`.
-- **Lexikon + Wiktionary**: ein eingebautes Lexikon häufiger Personenbezeichnungen,
-  ergänzt um einen abschaltbaren Wiktionary-Lookup für seltenere Wörter.
+- **Eingebautes Wörterbuch**: ein Lexikon häufiger Personenbezeichnungen, ergänzt um
+  rund 7.600 Personenwörter aus dem deutschsprachigen Wiktionary.
 - **Vollständige Seitenabdeckung**: Textknoten, Attribute (`title`, `alt`, `aria-label`
   …), `<meta>`-Tags, Seitentitel, JSON-LD, SVG-Text und Shadow DOM – auch geschlossene
   Shadow Roots und Web Components, deren Code erst später lädt (z. B. Kommentarbereiche
@@ -52,7 +51,7 @@ korrekt aufzulösen (siehe [Datenschutz](#datenschutz)).
   `Tür (innen)` sind normales Deutsch und bleiben stehen. Formen mit Leerzeichen am
   Marker (`Mieter: innen`) bleiben stehen – außer auf Seiten aus der Liste
   `SPACED_MARKER_DOMAINS` im Code; dort werden sie bei belegten Personenbezeichnungen
-  ersetzt (Lexikon, Wiktionary oder dasselbe Wort kompakt gegendert irgendwo auf der
+  ersetzt (Lexikon, Personenwörter oder dasselbe Wort kompakt gegendert irgendwo auf der
   Seite, `Mieter:innen`). Großes „I“ direkt am Marker (`Mieter*Innen`) gilt als eindeutig,
   außer nach `/` (`Außen/Innen`).
 
@@ -101,7 +100,7 @@ verfälschte Aussage. Diese **Ausschlussgruppe** wird nie gekürzt:
 - **Unpassende Beifügungen**: `die jungen Lehrerinnen und die alten Lehrer`,
   `Wir suchen Lehrerinnen, nicht Lehrer`, `der Arzt oder eine Ärztin`.
 - **Grammatik nicht sicher**: `die Ärztin oder Arzt` – der Artikel passt nicht zum Maskulinum.
-- **Singular ohne Artikel ohne Personenbeleg** (Lexikon, Wiktionary, Endung wie -er):
+- **Singular ohne Artikel ohne Personenbeleg** (Lexikon, Personenwörter, Endung wie -er):
   `Augustin oder August`.
 
 ## Installation
@@ -140,8 +139,6 @@ npm start          # startet Firefox mit geladener Erweiterung (Live-Reload)
   den Originaltext beim nächsten Laden (so gehen dort keine ungespeicherten Eingaben verloren).
 - **Partizip-Formen**: `Studierende` → `Studenten` usw. separat abschaltbar.
 - **Doppelnennungen**: `Bürgerinnen und Bürger` → `Bürger` usw. separat abschaltbar.
-- **Wiktionary-Lookup**: abschaltbar; dann arbeitet die Erweiterung ohne jede Netzanfrage
-  nur mit dem eingebauten Lexikon und den Pluralregeln.
 - **Ausschlussliste**: einzelne Domains von der Verarbeitung ausnehmen –
   entweder die aktuelle Seite per Klick oder eine Domain manuell hinzufügen.
 - **Debug-Modus**: protokolliert jede Ersetzung in der Browser-Konsole (F12).
@@ -162,7 +159,7 @@ Auf internen Browser-Seiten (`about:` …) und in Firefox für Android bleibt da
    Leerzeichen, das nur auf Seiten aus `SPACED_MARKER_DOMAINS` aufgelöst wird – braucht
    es einen Beleg, dass der Stamm eine Personenbezeichnung ist (`markerFormKind`).
 3. Der erkannte **Wortstamm** wird aufgelöst – zuerst über das eingebaute, maßgebliche
-   `LEXICON`, dann über den Wiktionary-Cache, zuletzt über regelbasierte
+   `LEXICON`, dann über die Personenwörter (`personEntry`), zuletzt über regelbasierte
    Plural-/Singularbildung (`toPlural`, `toSingular`).
 4. **Komposita** werden vom Wortende her am längsten passenden Stamm zerlegt
    (`Sozialarbeiter` → `Sozial` + `arbeiter`).
@@ -172,12 +169,11 @@ Auf internen Browser-Seiten (`about:` …) und in Firefox für Android bleibt da
    `Lehrerinnen und Lehrende` zu `Lehrer` wird. `isMascCounterpart` prüft das Paar,
    `isDoubletExcluded` und `singularDoubletOk` die Ausschlussgruppe.
 
-Bevor ein Block von Textknoten verarbeitet wird, sammelt `collectLookupStems` die Stämme,
-die sich lokal nicht auflösen lassen, und lädt sie gebündelt aus dem Cache bzw. von
-Wiktionary. Als Personenbeleg zählt dort der Abschnitt „Weibliche Wortformen“ – dass ein
-Wort ein Substantiv ist („Termin“, „Farbe“), genügt nicht.
+Die Personenwörter liegen in [`person-words.js`](person-words.js), eine Zeile je Wort mit
+Plural und Femininum. Aufgenommen ist nur, wozu das Wiktionary eine weibliche Wortform
+nennt – dass ein Wort ein Substantiv ist („Termin“, „Farbe“), genügt nicht.
 
-Der gesamte relevante Code steckt in [`nogender.js`](nogender.js); das Popup in
+Die gesamte Ersetzungslogik steckt in [`nogender.js`](nogender.js); das Popup in
 [`popup.html`](popup.html)/[`popup.js`](popup.js).
 
 ## Entwicklung
@@ -200,6 +196,16 @@ anzufassen.
 
 Die Versionsnummer steht nur in `manifest.json` (Popup und Content-Script lesen sie von
 dort) und in `package.json`; ein Test prüft, dass beide übereinstimmen.
+
+### Personenwörter aktualisieren
+
+`person-words.js` wird aus dem offiziellen Datenabzug des Wiktionary erzeugt (rund 270 MB)
+und nicht von Hand bearbeitet; Korrekturen gehören ins `LEXICON`, das Vorrang hat.
+
+```bash
+curl -O https://dumps.wikimedia.org/dewiktionary/latest/dewiktionary-latest-pages-articles.xml.bz2
+bzip2 -dc dewiktionary-latest-pages-articles.xml.bz2 | npm run build:words
+```
 
 ### Veröffentlichung
 
@@ -228,10 +234,11 @@ manifest.json      WebExtension-Manifest (MV3, Firefox und Chromium)
 browser-compat.js  Browser-API-Namespace für Chromium
 service-worker.js  Chromium-Hintergrundskript-Einstiegspunkt
 nogender.js        Content-Script – die gesamte Ersetzungslogik
+person-words.js    Personenwörter aus dem Wiktionary (erzeugt)
 background.js      Hintergrundskript – graut das Toolbar-Icon aus, wenn inaktiv
 popup.html/.js     Bedienoberfläche (Ein/Aus, Ausschlussliste, Debug)
 test/              Testsuite (Node-Test-Runner)
-tools/             Hilfsskripte für die Veröffentlichung
+tools/             Hilfsskripte für Personenwörter und Veröffentlichung
 icons/             Symbole
 _locales/de/       Name und Kurzbeschreibung für Browser und Stores
 CHANGELOG.md       Versionshistorie
@@ -241,16 +248,9 @@ CHANGELOG.md       Versionshistorie
 
 - Es werden **keine** personenbezogenen Daten erhoben, gespeichert oder übertragen.
 - Einstellungen liegen ausschließlich lokal in `browser.storage.local`.
-- Die **einzige** ausgehende Anfrage geht an die öffentliche API von
-  `de.wiktionary.org`, um Beugungsformen unbekannter Wörter nachzuschlagen – und nur,
-  wenn Lexikon und Regeln nicht ausreichen. Übertragen wird dabei nur das
-  nachzuschlagende Wort: ohne Cookies und ohne Referer, also ohne Bezug zur besuchten
-  Seite. Der Lookup lässt sich im Popup abschalten.
-- Ergebnisse werden 30 Tage im Speicher der Erweiterung (`browser.storage.local`)
-  zwischengespeichert. Webseiten können diesen Cache nicht lesen.
-- Berechtigungen: `storage` für Einstellungen und Cache, `activeTab` für die Domain des
-  aktuellen Tabs im Popup („aktuelle Seite ausschließen“) – nur solange das Popup offen ist –
-  sowie Zugriff auf `de.wiktionary.org` für den optionalen Wörter-Lookup.
+- Die Erweiterung stellt **keine** Netzanfragen. Alle Wörter und Regeln sind enthalten.
+- Berechtigungen: `storage` für Einstellungen, `activeTab` für die Domain des aktuellen
+  Tabs im Popup („aktuelle Seite ausschließen“) – nur solange das Popup offen ist.
 
 ## Mitwirken
 
@@ -285,11 +285,10 @@ mit Tests absichern.
   Seiten aus `SPACED_MARKER_DOMAINS` (samt Subdomains) aufgelöst, sonst bleiben sie
   wegen zu vieler Falschtreffer stehen. Die Liste steht im Code, nicht im Popup.
 - **Personenbeleg**: Formen mit Leerzeichen (auf den gelisteten Seiten) und großem „I“
-  nach `/` (`Maurer/Innen`) brauchen einen Beleg: Lexikon, Wiktionary oder dasselbe Wort
-  kompakt gegendert auf derselben Seite. Steht so ein Wort allein und ist der Lookup
-  abgeschaltet, bleibt es stehen.
-- **Pluralregeln** sind Faustregeln: seltene Ausnahmen (z. B. `Barbar:innen` →
-  `Barbare` statt `Barbaren`) löst nur Wiktionary richtig auf.
+  nach `/` (`Maurer/Innen`) brauchen einen Beleg: Lexikon, Personenwörter oder dasselbe Wort
+  kompakt gegendert auf derselben Seite. Steht ein unbekanntes Wort allein, bleibt es stehen.
+- **Pluralregeln** sind Faustregeln für Wörter, die weder im Lexikon noch in den
+  Personenwörtern stehen; seltene Ausnahmen können falsch gebeugt werden.
 - **Doppelnennungen** werden nur innerhalb eines Textknotens erkannt; verteilt sich eine
   über mehrere HTML-Elemente (`<a>Bürgerinnen</a> und Bürger`), bleibt sie stehen. Paare
   aus verschiedenen Wörtern (`Prinzessinnen und Prinzen`, `Kauffrauen und Kaufmänner`) und
@@ -299,9 +298,11 @@ mit Tests absichern.
 
 ## Lizenz
 
-[GNU General Public License v3.0 oder später](LICENSE) (GPL-3.0-or-later).
+[GNU General Public License v3.0 oder später](LICENSE) (GPL-3.0-or-later). Ausgenommen ist
+`person-words.js`: Die Wortliste steht unter
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
 ## Danksagung
 
-Beugungsformen stammen aus dem [deutschsprachigen Wiktionary](https://de.wiktionary.org),
+Die Personenwörter stammen aus dem [deutschsprachigen Wiktionary](https://de.wiktionary.org),
 dessen Inhalte unter [CC BY-SA](https://creativecommons.org/licenses/by-sa/4.0/) stehen.

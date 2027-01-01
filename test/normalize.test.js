@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Tests für die reine Normalisierungslogik (synchroner Pfad, ohne Wiktionary-Lookup
-// und ohne DOM). Läuft mit dem eingebauten Node-Test-Runner: `npm test`.
+// Tests für die reine Normalisierungslogik (ohne DOM). Läuft mit dem eingebauten Node-Test-Runner: `npm test`.
 // Ohne `location` gilt das Verhalten der SPACED_MARKER_DOMAINS: Leerzeichen-Formen
 // ("Lehrer: innen") werden aufgelöst. Andere Seiten prüft spaced-domain.test.js.
 
@@ -11,9 +10,9 @@ const path = require("node:path");
 const ng = require("../nogender.js");
 
 const {
-  normalizeGenderedText, applyPatterns, hasGenderCandidate, collectLookupStems,
+  normalizeGenderedText, applyPatterns, hasGenderCandidate,
   collapseDoublets, hasDoubletCandidate,
-  parseWiktionaryFlexion, splitCompound, toPlural, toSingular, wiktCache,
+  splitCompound, toPlural, toSingular,
   LEXICON, PSEUDO_FEM, PARTICIPLE,
 } = ng;
 
@@ -32,14 +31,6 @@ function expect(input, output) {
   seenInputs.push(input);
   assert.equal(normalizeGenderedText(input), output);
 }
-
-// Simuliert einen Wiktionary-Treffer im Cache (ohne Netz) für die Dauer von `fn`.
-function withWikt(entries, fn) {
-  for (const [word, forms] of Object.entries(entries)) wiktCache.set(word, forms);
-  try { fn(); } finally { for (const word of Object.keys(entries)) wiktCache.delete(word); }
-}
-const wiktPerson = (sg, pl) => ({ sg: { nom: sg }, pl: { nom: pl }, person: true });
-const wiktNoun   = (sg, pl) => ({ sg: { nom: sg }, pl: { nom: pl }, person: false });
 
 // ─────────────────────────────────────────────────────────────
 // Regressionstests zu den in v2.0.0 gemeldeten Bugs
@@ -513,10 +504,7 @@ test("Doppelnennung Singular ohne Artikel nur mit Personenbeleg", () => {
   expectDoublet("Ansprechpartnerin/Ansprechpartner", "Ansprechpartner");
   expectDoublet("Augustin oder August", "Augustin oder August");          // kein Beleg
   expectDoublet("Termin oder Term", "Termin oder Term");
-  expectDoublet("Chirurgin oder Chirurg", "Chirurgin oder Chirurg");
-  withWikt({ chirurg: wiktPerson("Chirurg", "Chirurgen") }, () => {
-    expect("Chirurgin oder Chirurg", "Chirurg");
-  });
+  expectDoublet("Chirurgin oder Chirurg", "Chirurg");                    // person-words.js
 });
 
 test("Doppelnennung mit Ergänzungsstrich", () => {
@@ -691,28 +679,26 @@ test("Leerzeichen-Formen nur bei sicher belegter Person", () => {
   expect("Lehrer: innen", "Lehrer");
   expect("Lehrer :innen", "Lehrer");
   expect("Mieter: innen", "Mieter");                                   // Lexikon
-  expect("Maurer: innen", "Maurer: innen");                            // ohne Wiktionary kein Beleg
+  expect("Maurer: innen", "Maurer");                                   // person-words.js
+  expect("Grummler: innen", "Grummler: innen");                        // unbekanntes Wort: kein Beleg
+  expect("Farbe: innen weiß", "Farbe: innen weiß");                    // Substantiv, aber keine Person
   expect("Lautsprecher: innen und außen", "Lautsprecher: innen und außen");  // "-sprecher" genügt nicht
   expect("Fahrzeug: innen und außen gereinigt", "Fahrzeug: innen und außen gereinigt");
-  withWikt({ maurer: wiktPerson("Maurer", "Maurer"), farbe: wiktNoun("Farbe", "Farben") }, () => {
-    expect("Maurer: innen", "Maurer");
-    expect("Farbe: innen weiß", "Farbe: innen weiß");                  // Substantiv, aber keine Person
-  });
 });
 
 test("großes I direkt am Marker ist Gender-Schreibung – auch ohne Lexikon", () => {
   expect("Lehrer*Innen", "Lehrer");
   expect("Student*Innen", "Studenten");
-  expect("Maurer*Innen", "Maurer");
-  expect("Maurer:Innen", "Maurer");
-  expect("Maurer_In", "Maurer");
-  expect("Maurer*In gesucht", "Maurer gesucht");
+  expect("Grummler*Innen", "Grummler");
+  expect("Grummler:Innen", "Grummler");
+  expect("Grummler_In", "Grummler");
+  expect("Grummler*In gesucht", "Grummler gesucht");
   expect("MITARBEITER:INNEN GESUCHT", "MITARBEITER GESUCHT");           // Versalien zählen als klein
 });
 
 test("großes I: nach „/“ und bei „:In“ vor einem Wort nur mit Personenbeleg (todo.txt)", () => {
   expect("Lehrer/In gesucht", "Lehrer gesucht");                        // Lexikon
-  expect("Maurer/Innen", "Maurer/Innen");                               // kein Beleg
+  expect("Grummler/Innen", "Grummler/Innen");                               // kein Beleg
   expect("Außen/Innen-Bereich", "Außen/Innen-Bereich");
   expect("Hinweis:In diesem Fall", "Hinweis:In diesem Fall");           // fehlendes Leerzeichen
   // Textknoten endet mitten im Wort ("…/In<em>tellekt</em>") bzw. Worttrennung:
@@ -740,7 +726,7 @@ test("Bank-Texte mit Leerzeichen am Doppelpunkt", () => {
   expect("Sparer: innen", "Sparer");
   expect("Investor:innen und Privatinvestor: innen", "Investoren und Privatinvestoren");
   expect("mit Investor: innen", "mit Investoren");                      // Dativ
-  expect("Kontoinhaber: innen", "Kontoinhaber: innen");                 // allein: könnte ein Gerät sein
+  expect("Kontoinhaber: innen", "Kontoinhaber");                        // person-words.js
   expect("Azubi:innen", "Azubis");
   expect("Steuerzahler:innen", "Steuerzahler");
   expect("Betrag: in Euro", "Betrag: in Euro");                         // Formularbeschriftung bleibt
@@ -748,20 +734,18 @@ test("Bank-Texte mit Leerzeichen am Doppelpunkt", () => {
 });
 
 test("gemischte Schreibweise: die kompakte Form belegt die mit Leerzeichen", () => {
-  expect("Maurer:innen und Maurer: innen", "Maurer und Maurer");
-  expect("Liebe Maurer: innen, die Maurer:innen der Firma", "Liebe Maurer, die Maurer der Firma");
-  expect("Maurer/Innen und Maurer*innen", "Maurer und Maurer");
-  expect("MaurerInnen und Maurer:innen", "Maurer und Maurer");          // auch Binnen-I
-  expect("Die Maurer:in kommt", "Der Maurer kommt");                    // Artikel passt sich an
-  expect("Maurer: innen", "Maurer: innen");                             // allein: kein Beleg
+  expect("Grummler:innen und Grummler: innen", "Grummler und Grummler");
+  expect("Liebe Grummler: innen, die Grummler:innen der Firma", "Liebe Grummler, die Grummler der Firma");
+  expect("Grummler/Innen und Grummler*innen", "Grummler und Grummler");
+  expect("GrummlerInnen und Grummler:innen", "Grummler und Grummler");          // auch Binnen-I
+  expect("Die Grummler:in kommt", "Der Grummler kommt");                    // Artikel passt sich an
+  expect("Grummler: innen", "Grummler: innen");                             // allein: kein Beleg
 });
 
 test("„innen und außen“ ist nie Gendering", () => {
   expect("Leiter: innen und außen", "Leiter: innen und außen");         // Leiter steht im Lexikon
   expect("Lehrer: innen & außen", "Lehrer: innen & außen");
-  withWikt({ fenster: wiktNoun("Fenster", "Fenster") }, () => {
-    expect("Fenster: innen/außen", "Fenster: innen/außen");
-  });
+  expect("Fenster: innen/außen", "Fenster: innen/außen");
 });
 
 test("Adjektivendungen nur kompakt (keine Formeln/Aufzählungen)", () => {
@@ -922,56 +906,9 @@ test("Pluralregeln: -eur/-ier/-ar/-är/-ling → -e, Fremdwörter → -en", () =
   expect("Theolog:in", "Theologe");
 });
 
-// ─────────────────────────────────────────────────────────────
-// Wiktionary: Auswertung und gezielte Lookups
-// ─────────────────────────────────────────────────────────────
-const wikitext = (title, genus, sg, pl, extra = "") =>
-  `== ${title} ({{Sprache|Deutsch}}) ==\n=== {{Wortart|Substantiv|Deutsch}}, {{${genus}}} ===\n` +
-  `{{Deutsch Substantiv Übersicht\n|Genus=${genus}\n|Nominativ Singular=${sg}\n` +
-  `|Nominativ Plural=${pl}\n|Genitiv Singular=x\n}}\n${extra}`;
-
-test("parseWiktionaryFlexion: Formen und Personen-Signal", () => {
-  const person = parseWiktionaryFlexion(
-    wikitext("Mieter", "m", "Mieter", "Mieter", "{{Weibliche Wortformen}}\n:[1] [[Mieterin]]\n"));
-  assert.deepEqual(person, { sg: { nom: "Mieter" }, pl: { nom: "Mieter" }, person: true });
-
-  const noun = parseWiktionaryFlexion(wikitext("Termin", "m", "Termin", "Termine"));
-  assert.equal(noun.person, false);
-  assert.equal(noun.pl.nom, "Termine");
-
-  // "—" = Form existiert nicht → keine verwendbare Form
-  assert.equal(parseWiktionaryFlexion(wikitext("News", "f", "—", "News")).sg.nom, null);
-
-  // Mehrere deutsche Einträge: der Personen-Eintrag gewinnt ("Leiter" m vs. f)
-  const leiter = parseWiktionaryFlexion(
-    wikitext("Leiter", "f", "Leiter", "Leitern") +
-    wikitext("Leiter", "m", "Leiter", "Leiter", "{{Weibliche Wortformen}}\n:[1] [[Leiterin]]\n"));
-  assert.equal(leiter.pl.nom, "Leiter");
-
-  // Nur deutsche Abschnitte zählen
-  const english = "== chef ({{Sprache|Englisch}}) ==\n{{Weibliche Wortformen}}\n";
-  assert.equal(parseWiktionaryFlexion(english), null);
-});
-
-test("Wiktionary-Personenbeleg: Binnen-I nur bei Person, nicht bei jedem Substantiv", () => {
+test("Binnen-I nur bei Person, nicht bei jedem Substantiv", () => {
   expect("CheckIn", "CheckIn");
-  withWikt({ check: wiktNoun("Check", "Checks"), mieter: wiktPerson("Mieter", "Mieter") }, () => {
-    expect("CheckIn", "CheckIn");                                      // Substantiv ≠ Person
-    expect("MieterInnen", "Mieter");
-  });
-});
-
-test("collectLookupStems fragt nur, was lokal nicht lösbar ist", () => {
-  const stems = text => [...collectLookupStems(text, new Set())].sort();
-  assert.deepEqual(stems("Liebe Kolleg:innen und Lehrer:innen"), []);   // LEXICON
-  assert.deepEqual(stems("Die Mieter:innen"), []);                      // -er: Regel genügt
-  assert.deepEqual(stems("Sozialarbeiter:innen"), []);                  // Kompositum
-  assert.deepEqual(stems("Termin: in Kürze"), []);                      // strukturell ausgeschlossen
-  assert.deepEqual(stems("Die Bischof:innen"), ["bischof"]);            // Plural unsicher
-  assert.deepEqual(stems("MaurerInnen"), ["maurer"]);                   // Personenbeleg nötig
-  assert.deepEqual(stems("Farbe: innen weiß"), ["farbe"]);
-  assert.deepEqual(stems("Maurer:innen und Maurer: innen"), []);        // im Text belegt
-  assert.deepEqual(stems("Bischof:innen und Bischof: innen"), ["bischof"]); // Plural fehlt trotzdem
+  expect("MaurerInnen", "Maurer");
 });
 
 // ─────────────────────────────────────────────────────────────

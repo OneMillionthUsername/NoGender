@@ -2,7 +2,7 @@
 
 // ── Zustand ───────────────────────────────────────────────────
 const DEFAULT = {
-  enabled: true, blockedDomains: [], participles: true, doublets: true, wiktionary: true,
+  enabled: true, blockedDomains: [], participles: true, doublets: true,
 };
 let cfg = { ...DEFAULT };
 let tabHost = null;
@@ -78,10 +78,9 @@ function render() {
   document.getElementById("enabledToggle").checked = cfg.enabled;
   updateStatus();
 
-  // Partizip-, Doppelnennungs- und Wiktionary-Toggle (Default an, falls nicht gesetzt)
+  // Partizip- und Doppelnennungs-Toggle (Default an, falls nicht gesetzt)
   document.getElementById("participlesToggle").checked = cfg.participles !== false;
   document.getElementById("doubletsToggle").checked    = cfg.doublets !== false;
-  document.getElementById("wiktionaryToggle").checked  = cfg.wiktionary !== false;
 
   // Domain-Liste
   const list = document.getElementById("domainList");
@@ -204,15 +203,6 @@ document.getElementById("doubletsToggle").addEventListener("change", e => {
     e.target.checked
       ? "✓ Doppelnennungen werden gekürzt."
       : "Doppelnennungen bleiben unverändert."
-  );
-});
-
-document.getElementById("wiktionaryToggle").addEventListener("change", e => {
-  saveConfig(
-    { wiktionary: e.target.checked },
-    e.target.checked
-      ? "✓ Seltene Wörter werden bei Wiktionary nachgeschlagen."
-      : "Keine Anfragen mehr an Wiktionary (nur eingebautes Lexikon)."
   );
 });
 

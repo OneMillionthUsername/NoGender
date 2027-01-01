@@ -13,7 +13,8 @@ test("Manifest unterstützt Firefox und Chromium-basierte Browser", () => {
   assert.equal(manifest.manifest_version, 3);
   assert.equal(manifest.minimum_chrome_version, "121");
   assert.equal(manifest.browser_specific_settings.gecko.strict_min_version, "142.0");
-  assert.deepEqual(manifest.host_permissions, ["https://de.wiktionary.org/*"]);
+  assert.equal(manifest.host_permissions, undefined);               // keine Netzanfragen
+  assert.deepEqual(manifest.content_scripts[0].js, ["browser-compat.js", "person-words.js", "nogender.js"]);
   assert.deepEqual(manifest.action.default_popup, "popup.html");
   assert.ok(manifest.background.scripts.includes("background.js"));
   assert.equal(manifest.background.service_worker, "service-worker.js");
